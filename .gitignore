@@ -14,4 +14,4 @@ build/
 # Project-specific
 assets/docs/reverie/**/*
 !assets/docs/reverie/**/
-!assets/docs/reverie/**/*.tex
+!assets/docs/reverie/**/*.typ
