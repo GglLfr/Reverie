@@ -26,7 +26,7 @@ jobs:
       - name: Build mod artifact
         run: |
           chmod +x gradlew
-          ./gradlew deploy
+          ./gradlew deploy --stacktrace
       - name: Read artifact name
         id: artifact
         shell: bash
