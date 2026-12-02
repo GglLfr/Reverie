@@ -20,14 +20,15 @@ public class Reverie extends Mod{
     protected static LoadedMod mod;
 
     public Reverie(){
-        if(graphics != null && !graphics.getGLVersion().atLeast(3, app.isDesktop() ? 3 : 0)){
-            throw new UnsupportedOperationException("Reverie only runs with OpenGL 3.3 (on desktop) or OpenGL ES 3.0 (on android) and above!");
+        if(graphics != null && !graphics.getGLVersion().atLeast(3, OS.isDesktop ? 3 : 0)){
+            //TODO in v9, Windows will use GLES 3.0 instead via ANGLE
+            throw new UnsupportedOperationException("Reverie only runs with OpenGL 3.3 (on desktop) or OpenGL ES 3.0 (on Android) and above!");
         }
 
         if(OS.hasEnvFlag("REVERIE_DEBUG")){
             Debugs.init();
         }
-        
+
         Tasks.initMainThread();
         Events.on(FileTreeInitEvent.class, e -> app.post(() -> {
             mod = mods.getMod(Reverie.class);
@@ -41,8 +42,9 @@ public class Reverie extends Mod{
     public void loadContent(){
         EntityRegistry.register();
 
+        RUnitTypes.load();
+        RBlocks.load();
         RPlanets.load();
-        EntityRegistry.registerUnits();
     }
 
     public static boolean isModEnabled(){

@@ -1,7 +1,6 @@
 package reverie.content;
 
 import mindustry.type.*;
-import reverie.content.planet.*;
 
 public final class RPlanets{
     public static Planet dayspring;
@@ -11,6 +10,7 @@ public final class RPlanets{
     }
 
     public static void load(){
-        dayspring = new DayspringPlanet("dayspring");
+        //TODO implement later
+        //dayspring = new DayspringPlanet("dayspring");
     }
 }

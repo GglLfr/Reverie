@@ -28,6 +28,7 @@ public class RShader extends Shader{
             throw new IllegalArgumentException("Shader contains explicit version requirement; this should be handled by the preprocessor. Code: \n```\n" + source + "\n```");
         }
 
+        //TODO in v9, Windows will use GLES 3.0 instead via ANGLE
         var version = app.isDesktop() ? "330 core" : "300 es";
         if(fragment){
             source = String.format(

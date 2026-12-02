@@ -1,8 +1,8 @@
-#import "../fluxions.typ": fluxions, rune, rune-bit, rune-spoken
+#import "../fluxions.typ": fluxions, rune, rune-bit, rune-spoken, with-rune-inlined
 
 #show: fluxions
 
-#set document(title: [Foundational Fluxions])
+#set document(title: [Foundational Fluxions], author: ("Malachite Auvren", "Azurite Auvren"))
 #set page(
     paper: "a4",
     header: align(right + horizon, context document.title),
@@ -83,19 +83,19 @@ Suppose, then, that the Soul is bound into a fitting body. Whereas there was _no
 
 Let us now consider another Soul, likewise bound into its own vessel. Taken together, the vessels are now no longer described by _one_; this quantity, the quantity that is the direct successor of _one_, shall be defined as _two_, inscribed runically with the 2 glyph. Should another vesselbound Soul join them, we obtain _three_, inscribed 3.
 
-#figure(
+#with-rune-inlined(false, figure(
     table(
         columns: 5,
         align: (x, y) => (if x == 0 { right } else { center }) + horizon,
 
-        [Quantity], [_zero_], [_one_], [_two_], [_three_],
-        [Rune], [0], [1], [2], [3],
+        [Quantity], ..range(0, 3, inclusive: true).map(n => emph(rune-spoken(n))),
+        [Rune], ..range(0, 3, inclusive: true).map(n => [#n]),
 
         table.hline(y: 1, start: 1),
         table.vline(x: 1),
     ),
     caption: [Runes of quantities _zero_ through _three_],
-)
+))
 
 Compare these runic glyphs. _Two_ is distinguished by an outer diamond, while _three_ bears both that outer boundary and a filled core; that is, _three_ bears the resemblance of both _one_ and _two_ combined. Thus, _three_ records a pair together with a single vessel.
 
@@ -107,37 +107,37 @@ A further vessel gives us _five_, inscribed 5; a pair of pairs together with _on
 
 More precisely, a group of order *zero* contains _one_ element---in this case a vessel. Therefore, a pair of those vessels, which is to say a pair of groups of order *zero*, are coalesced as a single group of order *one*, which contains _two_ elements. Likewise, a pair of pairs of vessels, which is equivalently a pair of groups of order *one*, are coalesced as a single group of order *two*, which contains _four_ elements. We continue in this manner, assigning a distinct feature to each group order.
 
-#figure(
+#with-rune-inlined(false)[#figure(
     table(
         columns: 7,
         align: (x, y) => (if x == 0 { right } else { center }) + horizon,
 
         [Group order], ..range(0, 5, inclusive: true).map(n => emph(rune-spoken(n))),
-        [Group glyph], ..range(0, 5, inclusive: true).map(n => rune-bit(n, inline: false)),
+        [Group glyph], ..range(0, 5, inclusive: true).map(n => rune-bit(n)),
 
         table.hline(y: 1, start: 1),
         table.vline(x: 1),
     ),
     caption: [Glyphs of group *orders*],
-) <tab:glyphs-of-group-orders>
+) <tab:glyphs-of-group-orders>]
 
 Finally, consider now a successor of _seven_. Its three recorded groups---a single vessel, a pair, and a pair of pairs; equivalently a group of order *zero*, *one*, and *two* respectively---must accommodate a further lone vessel. The _two_ single vessels form a pair; the pair of pairs then form a group of order *two*; and the pair of groups of that order form a single group of order *three*. We call this quantity, as traditionally defined by our existing spoken quantitative system, _#rune-spoken(8)_, inscribed 8. The lower-order features are left unmarked, for their quantities are now accounted for entirely by the new group.
 
 As one last brief demonstration before moving on, the #rune-spoken(8) immediate successors to _#rune-spoken(8)_ alongside their runic glyphs are
 
-#figure(
+#with-rune-inlined(false, figure(
     table(
         columns: 2,
         align: center + horizon,
 
         [Quantity], [Rune],
-        ..range(9, 16, inclusive: true).map(n => (emph(rune-spoken(n)), rune(n, inline: false))).flatten(),
+        ..range(9, 16, inclusive: true).map(n => (emph(rune-spoken(n)), [#n])).flatten(),
 
         table.hline(y: 1),
         table.vline(x: 1, start: 1),
     ),
     caption: [Runes of quantities _#rune-spoken(9)_ to _#rune-spoken(16)_],
-)
+))
 
 #pagebreak()
 = Emergence of strings as a way to express ourselves
@@ -152,30 +152,30 @@ Thus, _#rune-spoken(64)_ is inscribed runically as a compound numeral 64: the sk
 
 Some fairly large numbers to exemplify this positional principle in action are
 
-#figure(
+#with-rune-inlined(false, figure(
     table(
         columns: 2,
         align: center + horizon,
 
         [Quantity], [Rune],
-        ..(66, 123, 314159, 271828, 1029384756).map(n => (emph(rune-spoken(n)), rune(n, inline: false))).flatten(),
+        ..(66, 123, 314159, 271828, 1029384756).map(n => (emph(rune-spoken(n)), [#n])).flatten(),
 
         table.hline(y: 1),
         table.vline(x: 1, start: 1),
     ),
     caption: [Compound rune examples],
-)
+))
 
 We have named the successor of _#rune-spoken(63)_ as _#rune-spoken(64)_, inscribed 64, yet the act by which we reached it deserves its own inscription: we introduced one further element into the quantity already counted. This act of gathering of two quantities shall be referred to as  *joining*.
 
 Let us reconsider the overarching example of vesselbound Souls: suppose that an unbound newborn Soul is bound to a vessel, and subsequently joined by a presence of another vesselbound Soul. This has been previously established as an initial quantity of _zero_, inscribed 0, and both the attached vessel and separate vesselbound Soul each contribute as a single successor to the resultant quantity. We have declared this result to be the quantity _two_, inscribed 2, but the act of gathering itself which results in this quantity has not been formalized in terms of runic symbols.
 
-Therefore, our goal is to _express_ these actions as something in terms of quantities and acts over those quantities. Let a *string* be a symbolic representation of quantities, and an *operation* be an act over one or more strings (the *operands*) with a prescribed notation (the *operator*). A numeral is thus the simplest form of string, because it can be evaluated to itself, a numeral---a representation of quantity. A string is constructed according to the following rudimentary rules
+Therefore, our goal is to _express_ these actions as something in terms of quantities and acts over those quantities. Let a *string* be a symbolic representation of quantities, and an *operation* be an act over one or more strings (the *operands*) with a prescribed notation (the *operator*). A numeral is thus the simplest form of string, because it can be resolved into itself, a numeral---a representation of quantity. A string is constructed according to the following rudimentary rules
 
 - a numeral is a string; and
 - applying a defined operator to the required number of operand strings form a string.
 
-The process of determining the quantity represented by a string is called *evaluation*. For the strings considered here, this is accomplished by carrying out their operations according to their rules until a numeral remains. A numeral alone, as similarly stated before, requires no further operation and evaluates to itself.
+The process of determining the quantity represented by a string is called *resolution*. For the strings considered here, this is accomplished by carrying out their operations according to their rules until a numeral remains. A numeral alone, as similarly stated before, requires no further operation and resolves into itself.
 
 Let *joining* be an operation over two operands which results in a string that records both of these operands counted together, represented by the infix glyph + as its operator. Applied into the example, we therefore declare that
 
@@ -183,89 +183,75 @@ Let *joining* be an operation over two operands which results in a string that r
 - 0+1 represents the quantity at which the Soul becomes bound with its own vessel; and
 - 0+1+1 represents the final quantity at which the now vesselbound Soul is approached by another.
 
-The act of gathering quantities is now properly defined as the + operation pertaining to strings, which is evaluated with the familiar *unique order rule*: first evaluate each operand into a numeral, then collect all groups in both operands, retaining every occurrence and accounting for place value, and subsequently, while there are a pair of groups of the same order, replace that pair with a single group of the immediate successive order.
+The act of gathering quantities is now properly defined as the + operation pertaining to strings, which is resolved with the familiar *unique order rule*: first resolve each operand into a numeral, then collect all groups in both operands, retaining every occurrence and accounting for place value, and subsequently, while there are a pair of groups of the same order, replace that pair with a single group of the immediate successive order.
 
-For chains containing only joining operations, evaluation proceeds from left to right: select the two leftmost numerals and the joining operator between them, evaluate that substring, and replace it with the resulting numeral. Each replacement reduces the number of joining operations by one, and repeat until a single numeral remains--this principle of _reduction_ will also be used when other operations are introduced.
+For chains containing only joining operations, resolution proceeds from left to right: select the two leftmost numerals and the joining operator between them, resolve that substring, and replace it with the resulting numeral. Each replacement reduces the number of joining operations by one, and repeat until a single numeral remains--this principle of _reduction_ will also be used when other operations are introduced.
 
-The string 0+1+1 is therefore evaluated by first breaking it up into 0+1, evaluating it according to the *unique order rule*, and threading it back together with +1, which was the rest of the entire string, into another string that is to be evaluated with the same method, until there is nothing left to reduce. This may be visualized as
+The string 0+1+1 is therefore resolved by first breaking it up into 0+1, resolving it according to the *unique order rule*, and threading it back together with +1, which was the rest of the entire string, into another string that is to be resolved with the same method, until there is nothing left to reduce. This may be visualized as
 
-#[
-    #show regex("[0-9]+"): it => rune(
-        int(it.text),
-        inline: false,
-    )
-    #let rune-bit = rune-bit.with(inline: false)
+#with-rune-inlined(false, figure(
+    table(
+        columns: 5,
+        align: center + horizon,
 
-    #figure(
+        [String], [Selected substring], [Rest of the string], [Groups], [Resolution],
+        [0+1+1], [0+1], [+1], rune-bit(0), [1],
+        [1+1], [1+1], [---], [#rune-bit(0) #rune-bit(0)], [2],
+
+        table.hline(y: 1), table.hline(y: 2),
+        table.vline(x: 1, start: 1), table.vline(x: 3, start: 1), table.vline(x: 4, start: 1),
+    ),
+    caption: [0+1+1 resolution],
+))
+
+Thus, the string 0+1+1 resolves into 2, which successfully expresses the aforementioned example of vesselbound Souls in symbolic terms.
+
+For the sake of completeness, let us resolve "_#rune-spoken(3)_, joined by _#rune-spoken(27)_, joined by _#rune-spoken(81)_, joined by _#rune-spoken(243)_," a considerably larger quantity, in a similar fashion. The tabular cells for joint groups are split into an upper row that lists all groups before coalescing with the *unique order rule*, and a lower row that lists them afterward.
+
+#with-rune-inlined(false, figure(
+    table(
+        columns: 5,
+        align: center + horizon,
+        inset: (x, y) => if x == 3 and y > 0 { 0pt } else { 5pt },
+
+        [String], [Selected substring], [Rest of the string], [Groups], [Resolution],
+        [3+27+81+243],
+        [3+27],
+        [+81+243],
         table(
-            columns: 5,
-            align: center + horizon,
-
-            [String], [Selected substring], [Rest of the string], [Groups], [Evaluation],
-            [0+1+1], [0+1], [+1], rune-bit(0), [1],
-            [1+1], [1+1], [---], [#rune-bit(0) #rune-bit(0)], [2],
-
-            table.hline(y: 1), table.hline(y: 2),
-            table.vline(x: 1, start: 1), table.vline(x: 3, start: 1), table.vline(x: 4, start: 1),
+            (0, 0, 1, 1, 3, 4).map(n => rune-bit(n)).join(" "),
+            (1, 2, 3, 4).map(n => rune-bit(n)).join(" "),
+            table.hline(y: 1),
         ),
-        caption: [0+1+1 evaluation],
-    )
-]
-
-Thus, the string 0+1+1 evaluates to 2, which successfully expresses the aforementioned example of vesselbound Souls in symbolic terms.
-
-For the sake of completeness, let us evaluate "_#rune-spoken(3)_, joined by _#rune-spoken(27)_, joined by _#rune-spoken(81)_, joined by _#rune-spoken(243)_," a considerably larger quantity, in a similar fashion. The tabular cells for joint groups are split into an upper row that lists all groups before coalescing with the *unique order rule*, and a lower row that lists them afterward.
-
-#[
-    #show regex("[0-9]+"): it => rune(
-        int(it.text),
-        inline: false,
-    )
-    #let rune-bit = rune-bit.with(inline: false)
-
-    #figure(
+        [30],
+        [30+81+243],
+        [30+81],
+        [+243],
         table(
-            columns: 5,
-            align: center + horizon,
-            inset: (x, y) => if x == 3 and y > 0 { 0pt } else { 5pt },
-
-            [String], [Selected substring], [Rest of the string], [Groups], [Evaluation],
-            [3+27+81+243],
-            [3+27],
-            [+81+243],
-            table(
-                (0, 0, 1, 1, 3, 4).map(n => rune-bit(n)).join(" "),
-                (1, 2, 3, 4).map(n => rune-bit(n)).join(" "),
-                table.hline(y: 1),
-            ),
-            [30],
-            [30+81+243],
-            [30+81],
-            [+243],
-            table(
-                (0, 1, 2, 3, 4, 4, 6).map(n => rune-bit(n)).join(" "),
-                (0, 1, 2, 3, 5, 6).map(n => rune-bit(n)).join(" "),
-                table.hline(y: 1),
-            ),
-            [111],
-            [111+243],
-            [111+243],
-            [---],
-            table(
-                ((0, 0, 1, 1, 2, 3), (4, 5, 5, 6, 6, 7)).map(a => a.map(n => rune-bit(n)).join(" ")).join("\n"),
-                (01, 5, 6, 8).map(n => rune-bit(n)).join(" "),
-                table.hline(y: 1),
-            ),
-            [354],
-
-            table.hline(y: 1), table.hline(y: 2), table.hline(y: 3),
-            table.vline(x: 1, start: 1), table.vline(x: 3, start: 1), table.vline(x: 4, start: 1),
+            (0, 1, 2, 3, 4, 4, 6).map(n => rune-bit(n)).join(" "),
+            (0, 1, 2, 3, 5, 6).map(n => rune-bit(n)).join(" "),
+            table.hline(y: 1),
         ),
-        caption: [3+27+81+243 evaluation],
-    )
-]
+        [111],
+        [111+243],
+        [111+243],
+        [---],
+        table(
+            ((0, 0, 1, 1, 2, 3), (4, 5, 5, 6, 6, 7)).map(a => a.map(n => rune-bit(n)).join(" ")).join("\n"),
+            (01, 5, 6, 8).map(n => rune-bit(n)).join(" "),
+            table.hline(y: 1),
+        ),
+        [354],
+
+        table.hline(y: 1), table.hline(y: 2), table.hline(y: 3),
+        table.vline(x: 1, start: 1), table.vline(x: 3, start: 1), table.vline(x: 4, start: 1),
+    ),
+    caption: [3+27+81+243 resolution],
+))
+
+Thus, the expression "_#rune-spoken(3)_, joined by _#rune-spoken(27)_, joined by _#rune-spoken(81)_, joined by _#rune-spoken(243)_," inscribed symbolically with the string 3+27+81+243, resolves to 354 which is customarily dubbed _#rune-spoken(354)_.
 
 #pagebreak()
 = The bonds with which we share
 
-So far, the accumulated characteristics of Fluxions have allowed us
+So far, the accumulated characteristics of Fluxions have allowed us to _express_

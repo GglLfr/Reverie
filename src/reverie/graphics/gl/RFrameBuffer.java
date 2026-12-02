@@ -32,7 +32,7 @@ public class RFrameBuffer extends FrameBuffer{
     }
 
     public RFrameBuffer(Format format, int width, int height, boolean hasDepth, boolean hasStencil){
-        create(format, width, height, hasDepth, hasStencil);
+        super(format, width, height, hasDepth, hasStencil);
     }
 
     public @Nullable Texture getDepthTexture(){
@@ -49,9 +49,18 @@ public class RFrameBuffer extends FrameBuffer{
         height = Math.max(height, 2);
         this.format = format;
 
+        this.hasDepth = hasDepth;
+        this.hasStencil = hasStencil;
+        bufferBuilder = createBuilder(format, width, height, hasDepth, hasStencil);
+        build();
+    }
+
+    protected static FrameBufferBuilder createBuilder(Format format, int width, int height, boolean hasDepth, boolean hasStencil){
         var builder = new FrameBufferBuilder(width, height);
         builder.addBasicColorTextureAttachment(format);
         if(hasDepth && hasStencil){
+            //TODO i could make a BooleanField helper class that uses method-/var-handles for this
+            //     but v9 will introduce a new graphics API that renders this entire thing useless anyway
             var spec = new FrameBufferTextureAttachmentSpec(GL30.GL_DEPTH24_STENCIL8, GL30.GL_DEPTH_STENCIL, GL30.GL_UNSIGNED_INT_24_8);
             Reflect.set(FrameBufferTextureAttachmentSpec.class, spec, "isDepth", true);
             Reflect.set(FrameBufferTextureAttachmentSpec.class, spec, "isStencil", true);
@@ -61,11 +70,7 @@ public class RFrameBuffer extends FrameBuffer{
         }else if(hasStencil){
             builder.addStencilTextureAttachment(GL30.GL_STENCIL_INDEX8, GL30.GL_UNSIGNED_BYTE);
         }
-
-        this.hasDepth = hasDepth;
-        this.hasStencil = hasStencil;
-        bufferBuilder = builder;
-        build();
+        return builder;
     }
 
     @Override
@@ -85,27 +90,13 @@ public class RFrameBuffer extends FrameBuffer{
         TextureFilter min = getTexture().getMinFilter(), mag = getTexture().getMagFilter();
         dispose();
 
-        var builder = new FrameBufferBuilder(width, height);
-        builder.addBasicColorTextureAttachment(format);
-        if(hasDepth && hasStencil){
-            var spec = new FrameBufferTextureAttachmentSpec(GL30.GL_DEPTH24_STENCIL8, GL30.GL_DEPTH_STENCIL, GL30.GL_UNSIGNED_INT_24_8);
-            Reflect.set(FrameBufferTextureAttachmentSpec.class, spec, "isDepth", true);
-            Reflect.set(FrameBufferTextureAttachmentSpec.class, spec, "isStencil", true);
-            Reflect.<Seq<FrameBufferTextureAttachmentSpec>>get(GLFrameBufferBuilder.class, builder, "textureAttachmentSpecs").add(spec);
-        }else if(hasDepth){
-            builder.addDepthTextureAttachment(GL30.GL_DEPTH_COMPONENT24, GL30.GL_UNSIGNED_INT);
-        }else if(hasStencil){
-            builder.addStencilTextureAttachment(GL30.GL_STENCIL_INDEX8, GL30.GL_UNSIGNED_BYTE);
-        }
-
-        bufferBuilder = builder;
+        bufferBuilder = createBuilder(format, width, height, hasDepth, hasStencil);
         textureAttachments.clear();
         framebufferHandle = depthbufferHandle = stencilbufferHandle = depthStencilPackedBufferHandle = 0;
         hasDepthStencilPackedBuffer = isMRT = false;
 
         build();
-
-        // Ignore filters for depth and stencil textures, as changing them in the first place is always a wrong choice.
+        // ignore filters for depth and stencil textures, as changing them in the first place is always a wrong choice
         getTexture().setFilter(min, mag);
     }
 

@@ -1,9 +1,8 @@
 #import "@preview/cetz:0.5.3": canvas, draw
 
-#let rune-width = 0.525pt
 #let rune-fill() = (
     paint: text.fill,
-    thickness: rune-width,
+    thickness: 0.525pt,
     cap: "round",
     join: "round",
 )
@@ -36,8 +35,18 @@
     ),
 )
 
-#let rune-bit(order, inline: true) = context box(
-    inset: if inline { (top: -0.35em, bottom: -0.35em) } else { 0pt },
+#let rune-inline = state("fluxions:rune-inline", true)
+#let with-rune-inlined(inline, body) = context {
+    let prev = rune-inline.get()
+    rune-inline.update(inline)
+    body
+    rune-inline.update(prev)
+}
+
+#let rune-bit(order, inline: auto) = context box(
+    inset: if inline == auto and rune-inline.get() or type(inline) == bool and inline {
+        (top: -0.35em, bottom: -0.35em)
+    } else { 0pt },
     clip: false,
     {
         let o = order
@@ -59,8 +68,10 @@
     },
 )
 
-#let rune(num, inline: true) = context box(
-    inset: if inline { (top: -0.35em, bottom: -0.35em) } else { 0pt },
+#let rune(num, inline: auto) = context box(
+    inset: if inline == auto and rune-inline.get() or type(inline) == bool and inline {
+        (top: -0.35em, bottom: -0.35em)
+    } else { 0pt },
     clip: false,
     {
         let n = num
@@ -89,6 +100,24 @@
     },
 )
 
+#let rune-add(inline: auto) = context box(
+    inset: if inline == auto and rune-inline.get() or type(inline) == bool and inline {
+        (top: -0.35em, bottom: -0.35em)
+    } else { 0pt },
+    clip: false,
+    canvas(length: 1em, baseline: (0., -0.35em), {
+        draw.set-style(stroke: rune-fill())
+        draw.merge-path({
+            draw.line((-0.3, 0), (-0.2, 0))
+
+            draw.bezier((-0.2, 0), (0, 0), (-0.175, 0.35), (-0.025, 0.35))
+            draw.bezier((0, 0), (0.2, 0), (0.025, -0.35), (0.175, -0.35))
+
+            draw.line((0.3, 0), (0.2, 0))
+        })
+    }),
+)
+
 #let rune-spoken-impl(n, first, ordinal, place, words) = {
     let i = calc.rem(n, 8)
     n = calc.quo(n, 8)
@@ -109,7 +138,6 @@
                     ""
                 } else {
                     let index-name = rune-spoken-impl(shuttle-index, true, true, 0, ()).join(" ")
-
                     index-name + if shuttle-index < 8 { "-" } else { "--" }
                 }
 
@@ -135,23 +163,19 @@
 
 #let rune-spoken(n, ordinal: false) = rune-spoken-impl(n, true, ordinal, 0, ()).join(" ")
 
-#let rune-add() = context {
-    canvas(length: 1em, baseline: (0., -0.35em), {
-        draw.set-style(stroke: rune-fill())
-        draw.merge-path({
-            draw.line((-0.3, 0), (-0.2, 0))
-
-            draw.bezier((-0.2, 0), (0, 0), (-0.175, 0.35), (-0.025, 0.35))
-            draw.bezier((0, 0), (0.2, 0), (0.025, -0.35), (0.175, -0.35))
-
-            draw.line((0.3, 0), (0.2, 0))
-        })
-    })
-}
-
 #let fluxions(body) = {
     show regex("[0-9]+"): it => rune(int(it.text))
     show "+": it => rune-add()
 
     body
 }
+
+#with-rune-inlined(false)[
+    #grid(
+        columns: 8,
+        align: center + horizon,
+        inset: 2pt,
+
+        ..range(0, 64).map(n => rune(n))
+    )
+]
