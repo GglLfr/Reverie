@@ -8,12 +8,13 @@ import arc.graphics.gl.*;
 import arc.scene.*;
 import arc.scene.actions.*;
 import arc.scene.event.*;
+import arc.scene.ui.layout.*;
 import arc.struct.*;
 import mindustry.content.*;
 import mindustry.game.EventType.*;
 import mindustry.gen.*;
-import mindustry.graphics.*;
 import mindustry.world.blocks.storage.*;
+import reverie.graphics.*;
 import reverie.graphics.gl.*;
 
 import static arc.Core.*;
@@ -57,16 +58,20 @@ public class CentralDock extends CoreBlock{
         });
     }
 
+    public float
+        tileDiagonal = 40f,
+        tileUncoverTimeFrom = 0.25f, tileUncoverTileTo = 1f, tileUncoverPersist = 8f;
+
     public CentralDock(String name){
         super(name);
         landMusic = new Music();
         launchSound = landSound = Sounds.none;
         launchEffect = Fx.none;
-        landDuration = 60f;
+        landDuration = 120f;
     }
 
     public class CentralDockBuild extends CoreBuild{
-        protected RFrameBuffer buffer;
+        public RFrameBuffer buffer;
         protected Element cover;
 
         @Override
@@ -82,8 +87,6 @@ public class CentralDock extends CoreBlock{
                 ui.hudGroup.color.a = 0f;
 
                 scene.root.addChild(cover = new Element(){
-                    final TextureRegion region = new TextureRegion();
-
                     {
                         color.set(Color.white);
 
@@ -104,7 +107,11 @@ public class CentralDock extends CoreBlock{
                         validate();
 
                         Blending.disabled.apply();
-                        Draw.blit(buffer.getTexture(), Shaders.screenspace);
+                        RShaders.centralDockLand.dock = CentralDock.this;
+                        RShaders.centralDockLand.scene = buffer.getTexture();
+                        RShaders.centralDockLand.time = 1f - renderer.getLandTime() / launchDuration(false);
+
+                        Draw.blit(buffer.getTexture(), RShaders.centralDockLand);
                         Blending.normal.apply();
                     }
                 });
@@ -123,6 +130,8 @@ public class CentralDock extends CoreBlock{
             cover = null;
 
             if(!renderer.isLaunching()){
+                renderer.setScale(Scl.scl(4f));
+
                 ui.hudfrag.shown = true;
                 ui.hudGroup.actions(Actions.fadeIn(0.1f));
             }
@@ -150,6 +159,10 @@ public class CentralDock extends CoreBlock{
 
         @Override
         public float launchDuration(){
+            return launchDuration(renderer != null && renderer.isLaunching());
+        }
+
+        public float launchDuration(boolean launching){
             return landDuration;
         }
 

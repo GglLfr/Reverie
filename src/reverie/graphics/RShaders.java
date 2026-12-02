@@ -6,6 +6,8 @@ import reverie.graphics.shaders.*;
 import static mindustry.Vars.*;
 
 public final class RShaders{
+    public static CentralDockLandShader centralDockLand;
+
     public static DepthScreenspaceShader depthScreenspace;
     public static DepthAtmosphereShader depthAtmosphere;
 
@@ -15,6 +17,8 @@ public final class RShaders{
 
     /** Loads the shaders. Client-side and main thread only! */
     public static void load(){
+        centralDockLand = new CentralDockLandShader();
+
         depthScreenspace = new DepthScreenspaceShader();
         depthAtmosphere = new DepthAtmosphereShader();
     }

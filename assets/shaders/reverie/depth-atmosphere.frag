@@ -36,7 +36,7 @@ vec2 intersect(vec3 ray_origin, vec3 ray_dir, float radius){
     float c = dot(ray_origin, ray_origin) - radius * radius;
 
     float d = b * b - c;
-    if (d < 0.0) discard;
+    if (d < 0.) discard;
 
     d = sqrt(d);
     float near = -b - d;
@@ -48,33 +48,33 @@ vec2 intersect(vec3 ray_origin, vec3 ray_dir, float radius){
 float miePhase(float g, float c, float cc){
     float gg = g * g;
 
-    float a = (1.0 - gg) * (1.0 + cc);
+    float a = (1. - gg) * (1. + cc);
 
-    float b = 1.0 + gg - 2.0 * g * c;
+    float b = 1. + gg - 2. * g * c;
     b *= sqrt(b);
-    b *= 2.0 + gg;
+    b *= 2. + gg;
 
     return 1.5 * a / b;
 }
 
 float rayleighPhase(float cc){
-    return 0.75 * (1.0 + cc);
+    return 0.75 * (1. + cc);
 }
 
 float density(vec3 p){
-    return exp(-(length(p) - u_innerRadius) * (4.0 / (u_outerRadius - u_innerRadius)));
+    return exp(-(length(p) - u_innerRadius) * (4. / (u_outerRadius - u_innerRadius)));
 }
 
 float optic(vec3 p, vec3 q){
     vec3 step = (q - p) / fNumOutScatter;
     vec3 v = p + step * 0.5;
 
-    float sum = 0.0;
+    float sum = 0.;
     for(int i = 0; i < numOutScatter; i++){
         sum += density(v);
         v += step;
     }
-    sum *= length(step) * (1.0 / (u_outerRadius - u_innerRadius));
+    sum *= length(step) * (1. / (u_outerRadius - u_innerRadius));
     return sum;
 }
 
@@ -86,16 +86,16 @@ vec3 inScatter(vec3 eye, vec3 ray, vec2 bound, vec3 light){
     vec3 start = eye + ray * bound.x;
     vec3 march = start + ray * (len * 0.5);
 
-    vec3 sum = vec3(0.0);
+    vec3 sum = vec3(0.);
     for(int i = 0; i < numInScatter; i++){
         vec2 f = intersect(march, light, u_outerRadius);
         vec3 u = march + light * f.y;
-        float n = (optic(start, march) + optic(march, u)) * (pi * 4.0);
+        float n = (optic(start, march) + optic(march, u)) * (pi * 4.);
 
         sum += density(march) * exp(-n * (peak * u_color + flare));
         march += step;
     }
-    sum *= len * (1.0 / (u_outerRadius - u_innerRadius));
+    sum *= len * (1. / (u_outerRadius - u_innerRadius));
     float c = dot(ray, -light);
     float cc = c * c;
     return sum * (peak * u_color * rayleighPhase(cc) + flare * miePhase(gm, c, cc)) * intensity;
@@ -104,10 +104,10 @@ vec3 inScatter(vec3 eye, vec3 ray, vec2 bound, vec3 light){
 float depth(vec2 uv){
     float depth = texture(u_topology, uv).r;
 
-    float x_ndc = uv.x * 2.0 - 1.0;
-    float y_ndc = uv.y * 2.0 - 1.0;
-    float z_ndc = depth * 2.0 - 1.0;
-    vec4 clip = vec4(x_ndc, y_ndc, z_ndc, 1.0);
+    float x_ndc = uv.x * 2. - 1.;
+    float y_ndc = uv.y * 2. - 1.;
+    float z_ndc = depth * 2. - 1.;
+    vec4 clip = vec4(x_ndc, y_ndc, z_ndc, 1.);
 
     vec4 view = u_invProj * clip;
     return length(view.xyz / view.w);
@@ -121,5 +121,5 @@ void main(){
     vec2 bound = intersect(eye, ray, u_outerRadius);
     bound.y = min(bound.y, depth(gl_FragCoord.xy / u_viewport));
 
-    fragColor = vec4(inScatter(eye, ray, bound, u_light), 1.0);
+    fragColor = vec4(inScatter(eye, ray, bound, u_light), 1.);
 }
