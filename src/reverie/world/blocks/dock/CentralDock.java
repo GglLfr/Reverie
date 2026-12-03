@@ -14,8 +14,6 @@ import reverie.graphics.g2d.*;
 import static mindustry.Vars.*;
 
 public class CentralDock extends CoreBlock{
-    public float tileDiagonal = 32f;
-
     public CentralDock(String name){
         super(name);
         landMusic = new Music();

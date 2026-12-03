@@ -1,5 +1,7 @@
 #define HIGHP
 
+const float TILE_DIAG = 24.;
+
 in vec2 v_texCoords;
 
 uniform sampler2D u_scene;
@@ -7,7 +9,6 @@ uniform vec2 u_camSize;
 uniform float u_furthest;
 
 uniform float u_time;
-uniform float u_tile;
 
 out vec4 fragColor;
 
@@ -17,7 +18,7 @@ struct Tile{
 };
 
 Tile tile(vec2 worldPos){
-    vec2 latticePos = worldPos / (u_tile / 2.);
+    vec2 latticePos = worldPos / (TILE_DIAG / 2.);
     vec2 latticeSnap = round(latticePos);
     vec2 latticeRel = latticePos - latticeSnap;
 
@@ -34,13 +35,13 @@ Tile tile(vec2 worldPos){
         latticeCenter += vec2(right - left, up - down);
     }
 
-    vec2 center = latticeCenter * u_tile / 2.;
+    vec2 center = latticeCenter * TILE_DIAG / 2.;
     vec2 rel = worldPos - center;
 
     return Tile(
         center,
         latticeCenter / 2.,
-        clamp((abs(rel.x) + abs(rel.y)) / (0.5 * u_tile), 0., 1.)
+        clamp((abs(rel.x) + abs(rel.y)) / (0.5 * TILE_DIAG), 0., 1.)
     );
 }
 
@@ -49,7 +50,7 @@ float time(float from, float to){
 }
 
 float radiusIn(Tile tile, float t, float persist){
-    persist *= u_tile;
+    persist *= TILE_DIAG;
     float r = -persist + t * (u_furthest + persist);
     return clamp((length(tile.center) - r) / persist, 0., 1.);
 }
@@ -84,7 +85,7 @@ float smoothCmp(Tile tile, vec2 worldPos, float cmp){
     vec2 normal = sign(worldPos - tile.center);
 
     float aa = max(
-        (abs(dot(normal, dx)) + abs(dot(normal, dy))) / (0.5 * u_tile),
+        (abs(dot(normal, dx)) + abs(dot(normal, dy))) / (0.5 * TILE_DIAG),
         0.00001
     );
     return smoothstep(cmp - 0.5 * aa, cmp + 0.5 * aa, tile.quadDst);
@@ -94,8 +95,8 @@ vec4 tileColor(vec2 worldPos, Tile tile){
     float
         fadeIn = smoothstep(0., 0.16, u_time),
         uncoverIn = 1. - pow(1. - radiusIn(tile, pow(time(0.36, 0.72), 2.), 5.), 2.),
-        flashIn = radiusIn(tile, 1. - pow(1. - time(0.12, 0.56), 2.), 10.),
-        flashInnerIn = radiusIn(tile, 1. - pow(1. - time(0.12, 0.56), 2.), 3.);
+        flashIn = radiusIn(tile, 1. - pow(1. - time(0.12, 0.72), 2.), 10.),
+        flashInnerIn = radiusIn(tile, 1. - pow(1. - time(0.12, 0.72), 2.), 4.);
 
     vec4 base = vec4(
         (0.36 + fslope(flashInnerIn) * (1. - 0.36)) * (
@@ -107,7 +108,7 @@ vec4 tileColor(vec2 worldPos, Tile tile){
 
     vec4 flash = mix(
         vec4(
-            hsvTorgb(vec3((abs(tile.tilePos.x) + abs(tile.tilePos.y)) / 6., 0.64, 1.)),
+            hsvTorgb(vec3((abs(tile.tilePos.x) + abs(tile.tilePos.y)) / 3.5, 0.64, 1.)),
             smoothCmp(tile, worldPos, 1. - smoothstep(0., 1., fslope(flashIn)) * 0.2)
         ),
         vec4(0.),
@@ -120,9 +121,9 @@ vec4 tileColor(vec2 worldPos, Tile tile){
 
 vec4 sceneColor(vec2 worldPos, Tile tile){
     float
-        fadeIn = pow(1. - radiusIn(tile, pow(time(0.36, 0.84), 2.), 3.), 2.),
+        fadeIn = pow(1. - radiusIn(tile, pow(time(0.24, 0.84), 2.), 6.), 2.),
         pixelIn = 1. - pow(1. - radiusIn(tile, time(0.36, 1.), 8.), 4.),
-        blockSize = 1. + pixelIn * (u_tile * 4. - 1.);
+        blockSize = 1. + pixelIn * (TILE_DIAG * 4. - 1.);
 
     vec2 uv = worldPos / u_camSize + 0.5, size = vec2(textureSize(u_scene, 0)),
         centerUv = tile.center / u_camSize + 0.5, relativePx = (uv - centerUv) * size,

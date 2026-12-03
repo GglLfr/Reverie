@@ -27,6 +27,5 @@ public class CentralDockLandShader extends RShader{
         setUniformf("u_camSize", camera.width, camera.height);
         setUniformf("u_furthest", v1.set(graphics.getWidth(), graphics.getHeight()).scl(0.5f / renderer.getDisplayScale()).len());
         setUniformf("u_time", time);
-        setUniformf("u_tile", dock.tileDiagonal);
     }
 }
