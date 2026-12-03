@@ -2,16 +2,20 @@ in vec2 v_texCoords;
 
 uniform sampler2D u_scene;
 uniform vec2 u_camSize;
+uniform float u_furthest;
 
-// 0 <= life <= 1; uncover from; uncover to; uncover persist
-uniform vec4 u_times;
-// diagonal; unused; unused; unused
-uniform vec4 u_tile;
+uniform float u_time;
+uniform float u_tile;
 
 out vec4 fragColor;
 
-vec2 tileCenter(vec2 worldPos){
-    vec2 latticePos = worldPos / (u_tile.x / 2.);
+struct Tile{
+    vec2 center, tilePos;
+    float quadDst;
+};
+
+Tile tile(vec2 worldPos){
+    vec2 latticePos = worldPos / (u_tile / 2.);
     vec2 latticeSnap = round(latticePos);
     vec2 latticeRel = latticePos - latticeSnap;
 
@@ -28,25 +32,99 @@ vec2 tileCenter(vec2 worldPos){
         latticeCenter += vec2(right - left, up - down);
     }
 
-    return latticeCenter * u_tile.x / 2.;
+    vec2 center = latticeCenter * u_tile / 2.;
+    vec2 rel = worldPos - center;
+
+    return Tile(
+        center,
+        latticeCenter / 2.,
+        clamp((abs(rel.x) + abs(rel.y)) / (0.5 * u_tile), 0., 1.)
+    );
 }
 
-vec4 tileColor(vec2 worldPos, vec2 tileCenter, float a){
-    vec2 rel = worldPos - tileCenter;
-    return vec4(float(abs(rel.x) + abs(rel.y) <= u_tile.x * a));
+float time(float from, float to){
+    return clamp((u_time - from) / (to - from), 0., 1.);
+}
+
+float radiusIn(Tile tile, float t, float persist){
+    persist *= u_tile;
+    float r = -persist + t * (u_furthest + persist);
+    return clamp((length(tile.center) - r) / persist, 0., 1.);
+}
+
+// ported from https://gist.github.com/983/e170a24ae8eba2cd174f
+vec3 hsvTorgb(vec3 hsv){
+    vec4 K = vec4(1., 2./3., 1./3., 3.);
+    vec3 p = abs(fract(hsv.xxx + K.xyz) * 6. - K.www);
+    return hsv.z * mix(K.xxx, clamp(p - K.xxx, 0., 1.), hsv.y);
+}
+
+vec4 over(vec4 dst, vec4 src){
+    return vec4(mix(dst.rgb, src.rgb, src.a), mix(dst.a, src.a, 1. - dst.a));
+}
+
+float fslope(float a){
+    return 2. * (0.5 - abs(a - 0.5));
+}
+
+const vec3 gray[5] = vec3[](
+    vec3(0.482, 0.529, 0.612),
+    vec3(0.345, 0.376, 0.502),
+    vec3(0.247, 0.267, 0.420),
+    vec3(0.180, 0.165, 0.341),
+    vec3(0.125, 0.094, 0.239)
+);
+
+vec4 tileColor(vec2 worldPos, Tile tile){
+    float
+        fadeIn = smoothstep(0., 0.16, u_time),
+        uncoverIn = 1. - pow(1. - radiusIn(tile, pow(time(0.36, 0.72), 2.), 5.), 2.),
+        flashIn = radiusIn(tile, 1. - pow(1. - time(0.12, 0.56), 2.), 10.),
+        flashInnerIn = radiusIn(tile, 1. - pow(1. - time(0.12, 0.56), 2.), 3.);
+
+    vec4 base = vec4(
+        (0.36 + fslope(flashInnerIn) * (1. - 0.36)) * (
+            gray[2 + int(abs(tile.tilePos.x - tile.tilePos.y)) % 3] +
+            gray[int(abs(tile.tilePos.x) + abs(tile.tilePos.y)) % 3] * float(tile.quadDst >= uncoverIn - 0.12)
+        ),
+        tile.quadDst <= uncoverIn
+    );
+
+    vec4 flash = vec4(
+        hsvTorgb(vec3((abs(tile.tilePos.x) + abs(tile.tilePos.y)) / 6., 0.64, 1.)),
+        float(tile.quadDst > 1.0000 - smoothstep(0., 1., fslope(flashIn)) * 0.2)
+    );
+
+    vec4 final = over(base, flash);
+    return vec4(final.rgb * fadeIn, final.a);
+}
+
+vec4 sceneColor(vec2 worldPos, Tile tile){
+    float
+        fadeIn = pow(1. - radiusIn(tile, pow(time(0.36, 0.84), 2.), 3.), 2.),
+        pixelIn = 1. - pow(1. - radiusIn(tile, time(0.36, 1.), 8.), 4.),
+        blockSize = 1. + pixelIn * (u_tile * 4. - 1.);
+
+    vec2 uv = worldPos / u_camSize + 0.5, size = vec2(textureSize(u_scene, 0)),
+        centerUv = tile.center / u_camSize + 0.5, relativePx = (uv - centerUv) * size,
+        snappedPx = floor(relativePx / blockSize + 0.5) * blockSize,
+        pixelUv = centerUv + snappedPx / size;
+
+    vec4 base = mix(
+        texture(u_scene, uv),
+        texture(u_scene, pixelUv),
+        1. - pow(1. - pixelIn, 8.)
+    );
+
+    return vec4(base.rgb * fadeIn, base.a);
 }
 
 void main(){
     vec2 worldPos = (v_texCoords - 0.5) * u_camSize;
-    float furthest = length(u_camSize / 2.) + u_tile.x, persist = u_times.w * u_tile.x;
-    vec2 center = tileCenter(worldPos);
 
-    float time = clamp((u_times.x - u_times.y) / (u_times.z - u_times.y), 0., 1.);
-    float uncoverRadius = -persist + time * (furthest + persist);
-    float signedDst = clamp((length(center) - uncoverRadius) / persist, 0., 1.);
+    Tile tile = tile(worldPos);
+    vec4 tileColor = tileColor(worldPos, tile);
+    vec4 sceneColor = sceneColor(worldPos, tile);
 
-    vec4 scene = texture(u_scene, v_texCoords);
-    vec4 tile = tileColor(worldPos, center, signedDst);
-
-    fragColor = vec4(mix(scene.rgb, tile.rgb, tile.a), mix(scene.a, tile.a, 1. - scene.a));
+    fragColor = over(sceneColor, tileColor);
 }

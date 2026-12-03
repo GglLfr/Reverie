@@ -8,6 +8,7 @@ import mindustry.mod.Mods.*;
 import reverie.content.*;
 import reverie.gen.*;
 import reverie.graphics.*;
+import reverie.graphics.g2d.*;
 import reverie.util.*;
 import reverie.util.debug.*;
 
@@ -34,6 +35,7 @@ public class Reverie extends Mod{
             mod = mods.getMod(Reverie.class);
             if(isModEnabled()){
                 RShaders.load();
+                Draw2d.init();
             }
         }));
     }

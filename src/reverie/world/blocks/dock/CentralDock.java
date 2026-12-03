@@ -1,66 +1,24 @@
 package reverie.world.blocks.dock;
 
-import arc.*;
 import arc.audio.*;
 import arc.graphics.*;
 import arc.graphics.g2d.*;
-import arc.graphics.gl.*;
 import arc.scene.*;
 import arc.scene.actions.*;
 import arc.scene.event.*;
 import arc.scene.ui.layout.*;
-import arc.struct.*;
+import arc.util.*;
 import mindustry.content.*;
-import mindustry.game.EventType.*;
 import mindustry.gen.*;
 import mindustry.world.blocks.storage.*;
 import reverie.graphics.*;
-import reverie.graphics.gl.*;
+import reverie.graphics.g2d.*;
 
 import static arc.Core.*;
-import static arc.graphics.GL30.*;
 import static mindustry.Vars.*;
 
 public class CentralDock extends CoreBlock{
-    static final Seq<RFrameBuffer> bufferListeners = new Seq<>();
-
-    static{
-        Events.run(Trigger.postDraw, () -> {
-            if(bufferListeners.isEmpty()) return;
-            Draw.flush();
-
-            int prevDraw = Gl.getInt(GL_DRAW_FRAMEBUFFER_BINDING), prevRead = Gl.getInt(GL_READ_FRAMEBUFFER_BINDING);
-            int width, height;
-            if(GLFrameBuffer.getBufferNesting() == 0){
-                width = graphics.getBackBufferWidth();
-                height = graphics.getBackBufferHeight();
-            }else{
-                //TODO query size of currently bound FBO as a best-effort fallback
-                throw new UnsupportedOperationException("A framebuffer was unexpectedly still capturing the game's scene renderer. " +
-                    "This behavior isn't yet supported, and is likely caused by mod incompatibilities. " +
-                    "Please open an issue report at https://github.com/GglLfr/Reverie");
-            }
-
-            for(var listener : bufferListeners){
-                listener.resize(width, height);
-                Gl.bindFramebuffer(GL_READ_FRAMEBUFFER, prevDraw);
-                Gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, listener.getFramebufferHandle());
-
-                gl30.glBlitFramebuffer(
-                    0, 0, width, height,
-                    0, 0, width, height,
-                    Gl.colorBufferBit, Gl.nearest
-                );
-            }
-
-            Gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDraw);
-            Gl.bindFramebuffer(GL_READ_FRAMEBUFFER, prevRead);
-        });
-    }
-
-    public float
-        tileDiagonal = 40f,
-        tileUncoverTimeFrom = 0.25f, tileUncoverTileTo = 1f, tileUncoverPersist = 8f;
+    public float tileDiagonal = 32f;
 
     public CentralDock(String name){
         super(name);
@@ -71,22 +29,13 @@ public class CentralDock extends CoreBlock{
     }
 
     public class CentralDockBuild extends CoreBuild{
-        public RFrameBuffer buffer;
-        protected Element cover;
-
         @Override
         public void beginLaunch(boolean launching){
-            if(buffer == null){
-                buffer = new RFrameBuffer(graphics.getWidth(), graphics.getHeight());
-                bufferListeners.add(buffer);
-            }
-
             if(!launching){
-                // updated as well in zoomLaunch()
                 ui.hudfrag.shown = false;
-                ui.hudGroup.color.a = 0f;
+                scene.root.addChild(new Element(){
+                    float time;
 
-                scene.root.addChild(cover = new Element(){
                     {
                         color.set(Color.white);
 
@@ -99,7 +48,10 @@ public class CentralDock extends CoreBlock{
                         super.act(delta);
 
                         toFront();
-                        if(state.isMenu()) remove();
+                        ui.loadfrag.toFront();
+                        if(state.isMenu() || (time += Time.delta) >= launchDuration(false)){
+                            remove();
+                        }
                     }
 
                     @Override
@@ -108,10 +60,10 @@ public class CentralDock extends CoreBlock{
 
                         Blending.disabled.apply();
                         RShaders.centralDockLand.dock = CentralDock.this;
-                        RShaders.centralDockLand.scene = buffer.getTexture();
-                        RShaders.centralDockLand.time = 1f - renderer.getLandTime() / launchDuration(false);
+                        RShaders.centralDockLand.scene = Draw2d.sceneTexture();
+                        RShaders.centralDockLand.time = time / launchDuration(false);
 
-                        Draw.blit(buffer.getTexture(), RShaders.centralDockLand);
+                        Draw.blit(Draw2d.sceneTexture(), RShaders.centralDockLand);
                         Blending.normal.apply();
                     }
                 });
@@ -120,20 +72,11 @@ public class CentralDock extends CoreBlock{
 
         @Override
         public void endLaunch(){
-            if(buffer != null){
-                bufferListeners.remove(buffer);
-                buffer.dispose();
-                buffer = null;
-            }
-
-            scene.root.removeChild(cover);
-            cover = null;
-
             if(!renderer.isLaunching()){
-                renderer.setScale(Scl.scl(4f));
+                renderer.setScale(Scl.scl(zoomLaunch()));
 
                 ui.hudfrag.shown = true;
-                ui.hudGroup.actions(Actions.fadeIn(0.1f));
+                ui.hudGroup.actions(Actions.alpha(0f), Actions.fadeIn(0.1f));
             }
         }
 
@@ -154,7 +97,7 @@ public class CentralDock extends CoreBlock{
 
         @Override
         public void drawLaunchGlobalZ(){
-
+            //TODO instead of a UI element, maybe draw it here instead
         }
 
         @Override
