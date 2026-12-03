@@ -41,19 +41,13 @@ public class CentralDock extends CoreBlock{
         }
 
         @Override
-        public void updateLaunch(){
-
-        }
+        public void updateLaunch(){}
 
         @Override
-        public void drawLaunch(){
-
-        }
+        public void drawLaunch(){}
 
         @Override
-        public void drawLanding(float x, float y){
-
-        }
+        public void drawLanding(float x, float y){}
 
         @Override
         public void drawLaunchGlobalZ(){

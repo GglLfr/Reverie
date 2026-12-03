@@ -1,6 +1,7 @@
 package reverie.graphics.g2d;
 
 import arc.graphics.*;
+import arc.graphics.Texture.*;
 import arc.graphics.g2d.*;
 import arc.util.*;
 import reverie.graphics.gl.*;
@@ -21,6 +22,7 @@ public final class Draw2d{
     /** Call once in the main-thread on non-headless applications. */
     public static void init(){
         scene = new RFrameBuffer();
+        scene.getTexture().setFilter(TextureFilter.nearest, TextureFilter.nearest);
     }
 
     public static void withScene(SceneCons cons){

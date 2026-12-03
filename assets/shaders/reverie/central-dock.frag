@@ -77,6 +77,19 @@ const vec3 gray[5] = vec3[](
     vec3(0.125, 0.094, 0.239)
 );
 
+// returns a smoothened float(tile.quadDst >= cmp)
+float smoothCmp(Tile tile, vec2 worldPos, float cmp){
+    vec2 dx = dFdx(worldPos);
+    vec2 dy = dFdy(worldPos);
+    vec2 normal = sign(worldPos - tile.center);
+
+    float aa = max(
+        (abs(dot(normal, dx)) + abs(dot(normal, dy))) / (0.5 * u_tile),
+        0.00001
+    );
+    return smoothstep(cmp - 0.5 * aa, cmp + 0.5 * aa, tile.quadDst);
+}
+
 vec4 tileColor(vec2 worldPos, Tile tile){
     float
         fadeIn = smoothstep(0., 0.16, u_time),
@@ -87,14 +100,18 @@ vec4 tileColor(vec2 worldPos, Tile tile){
     vec4 base = vec4(
         (0.36 + fslope(flashInnerIn) * (1. - 0.36)) * (
             gray[2 + int(abs(tile.tilePos.x - tile.tilePos.y)) % 3] +
-            gray[int(abs(tile.tilePos.x) + abs(tile.tilePos.y)) % 3] * float(tile.quadDst >= uncoverIn - 0.12)
+            gray[int(abs(tile.tilePos.x) + abs(tile.tilePos.y)) % 3] * smoothCmp(tile, worldPos, uncoverIn - 0.12)
         ),
-        tile.quadDst <= uncoverIn
+        1. - smoothCmp(tile, worldPos, uncoverIn)
     );
 
-    vec4 flash = vec4(
-        hsvTorgb(vec3((abs(tile.tilePos.x) + abs(tile.tilePos.y)) / 6., 0.64, 1.)),
-        float(tile.quadDst > 1.0000 - smoothstep(0., 1., fslope(flashIn)) * 0.2)
+    vec4 flash = mix(
+        vec4(
+            hsvTorgb(vec3((abs(tile.tilePos.x) + abs(tile.tilePos.y)) / 6., 0.64, 1.)),
+            smoothCmp(tile, worldPos, 1. - smoothstep(0., 1., fslope(flashIn)) * 0.2)
+        ),
+        vec4(0.),
+        float(fslope(flashIn) == 0.)
     );
 
     vec4 final = over(base, flash);
@@ -123,6 +140,7 @@ vec4 sceneColor(vec2 worldPos, Tile tile){
 
 void main(){
     vec2 worldPos = (v_texCoords - 0.5) * u_camSize;
+    worldPos += 0.5 * dFdx(worldPos);
 
     Tile tile = tile(worldPos);
     vec4 tileColor = tileColor(worldPos, tile);
