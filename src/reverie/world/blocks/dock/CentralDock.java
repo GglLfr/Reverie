@@ -3,18 +3,14 @@ package reverie.world.blocks.dock;
 import arc.audio.*;
 import arc.graphics.*;
 import arc.graphics.g2d.*;
-import arc.scene.*;
 import arc.scene.actions.*;
-import arc.scene.event.*;
 import arc.scene.ui.layout.*;
-import arc.util.*;
 import mindustry.content.*;
 import mindustry.gen.*;
 import mindustry.world.blocks.storage.*;
 import reverie.graphics.*;
 import reverie.graphics.g2d.*;
 
-import static arc.Core.*;
 import static mindustry.Vars.*;
 
 public class CentralDock extends CoreBlock{
@@ -31,43 +27,7 @@ public class CentralDock extends CoreBlock{
     public class CentralDockBuild extends CoreBuild{
         @Override
         public void beginLaunch(boolean launching){
-            if(!launching){
-                ui.hudfrag.shown = false;
-                scene.root.addChild(new Element(){
-                    float time;
-
-                    {
-                        color.set(Color.white);
-
-                        touchable = Touchable.disabled;
-                        setFillParent(true);
-                    }
-
-                    @Override
-                    public void act(float delta){
-                        super.act(delta);
-
-                        toFront();
-                        ui.loadfrag.toFront();
-                        if(state.isMenu() || (time += Time.delta) >= launchDuration(false)){
-                            remove();
-                        }
-                    }
-
-                    @Override
-                    public void draw(){
-                        validate();
-
-                        Blending.disabled.apply();
-                        RShaders.centralDockLand.dock = CentralDock.this;
-                        RShaders.centralDockLand.scene = Draw2d.sceneTexture();
-                        RShaders.centralDockLand.time = time / launchDuration(false);
-
-                        Draw.blit(Draw2d.sceneTexture(), RShaders.centralDockLand);
-                        Blending.normal.apply();
-                    }
-                });
-            }
+            if(!launching) ui.hudfrag.shown = false;
         }
 
         @Override
@@ -97,7 +57,15 @@ public class CentralDock extends CoreBlock{
 
         @Override
         public void drawLaunchGlobalZ(){
-            //TODO instead of a UI element, maybe draw it here instead
+            Draw2d.withScene((scene, x, y, width, height) -> {
+                Blending.disabled.apply();
+                RShaders.centralDockLand.dock = CentralDock.this;
+                RShaders.centralDockLand.scene = scene;
+                RShaders.centralDockLand.time = renderer.getLandTimeIn();
+
+                Draw.blit(scene, RShaders.centralDockLand);
+                Blending.normal.apply();
+            });
         }
 
         @Override

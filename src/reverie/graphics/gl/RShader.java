@@ -29,7 +29,7 @@ public class RShader extends Shader{
         }
 
         //TODO in v9, Windows will use GLES 3.0 instead via ANGLE
-        var version = app.isDesktop() ? "330 core" : "300 es";
+        var version = app.isDesktop() ? "130" : "300 es";
         if(fragment){
             source = String.format(
                 """
