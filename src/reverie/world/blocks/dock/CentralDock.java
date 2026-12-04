@@ -62,13 +62,7 @@ public class CentralDock extends CoreBlock{
         public void updateLaunch(){}
 
         @Override
-        public void drawLaunch(){}
-
-        @Override
-        public void drawLanding(float x, float y){}
-
-        @Override
-        public void drawLaunchGlobalZ(){
+        public void drawLaunch(){
             Draw2d.withScene((scene, x, y, width, height) -> {
                 Blending.disabled.apply();
                 RShaders.centralDock.dock = CentralDock.this;
@@ -79,6 +73,9 @@ public class CentralDock extends CoreBlock{
                 Blending.normal.apply();
             });
         }
+
+        @Override
+        public void drawLanding(float x, float y){}
 
         @Override
         public float launchDuration(){
