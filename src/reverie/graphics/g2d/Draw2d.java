@@ -57,6 +57,10 @@ public final class Draw2d{
         });
     }
 
+    public static void iridescent(TextureRegion region, float x, float y, float width, float height, float rotation){
+
+    }
+
     public interface SceneCons{
         void get(Texture scene, int x, int y, int width, int height);
     }

@@ -11,9 +11,12 @@ import mindustry.world.blocks.storage.*;
 import reverie.graphics.*;
 import reverie.graphics.g2d.*;
 
+import static arc.Core.*;
 import static mindustry.Vars.*;
 
 public class CentralDock extends CoreBlock{
+    public TextureRegion topRegion;
+
     public CentralDock(String name){
         super(name);
         landMusic = new Music();
@@ -22,7 +25,24 @@ public class CentralDock extends CoreBlock{
         landDuration = 120f;
     }
 
+    @Override
+    public void load(){
+        super.load();
+        topRegion = atlas.find(name + "-top");
+    }
+
+    @Override
+    protected TextureRegion[] icons(){
+        return new TextureRegion[]{region, topRegion};
+    }
+
     public class CentralDockBuild extends CoreBuild{
+        @Override
+        public void draw(){
+            Draw.rect(region, x, y);
+            //Draw2d.iridescent
+        }
+
         @Override
         public void beginLaunch(boolean launching){
             if(!launching) ui.hudfrag.shown = false;
@@ -51,11 +71,11 @@ public class CentralDock extends CoreBlock{
         public void drawLaunchGlobalZ(){
             Draw2d.withScene((scene, x, y, width, height) -> {
                 Blending.disabled.apply();
-                RShaders.centralDockLand.dock = CentralDock.this;
-                RShaders.centralDockLand.scene = scene;
-                RShaders.centralDockLand.time = renderer.getLandTimeIn();
+                RShaders.centralDock.dock = CentralDock.this;
+                RShaders.centralDock.scene = scene;
+                RShaders.centralDock.time = renderer.getLandTimeIn();
 
-                Draw.blit(scene, RShaders.centralDockLand);
+                Draw.blit(scene, RShaders.centralDock);
                 Blending.normal.apply();
             });
         }
