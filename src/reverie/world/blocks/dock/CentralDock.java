@@ -40,7 +40,8 @@ public class CentralDock extends CoreBlock{
         @Override
         public void draw(){
             Draw.rect(region, x, y);
-            //Draw2d.iridescent
+            Draw.rect(topRegion, x, y);
+            Draw2d.iridescent(topRegion, x, y); // TODO: draw it in a shared Blending.additive layer for optimization
         }
 
         @Override
@@ -59,7 +60,9 @@ public class CentralDock extends CoreBlock{
         }
 
         @Override
-        public void updateLaunch(){}
+        public void updateLaunch(){
+            if(!renderer.isLaunching()) ui.hudfrag.shown = false;
+        }
 
         @Override
         public void drawLaunch(){
@@ -88,7 +91,7 @@ public class CentralDock extends CoreBlock{
 
         @Override
         public float zoomLaunch(){
-            return 4f;
+            return 6f;
         }
 
         @Override

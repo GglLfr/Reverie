@@ -1,5 +1,6 @@
 package reverie.util;
 
+import arc.graphics.*;
 import arc.struct.*;
 import arc.util.pooling.*;
 
@@ -28,6 +29,13 @@ public final class Temporaries{
         @Override
         protected void reset(FloatSeq object){
             object.clear();
+        }
+    };
+
+    public static final Pool<Color> colorPool = new ConcurrentPool<>(){
+        @Override
+        protected Color newObject(){
+            return new Color();
         }
     };
 
