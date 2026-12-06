@@ -1,6 +1,5 @@
 package reverie.util;
 
-import arc.math.*;
 import arc.struct.*;
 
 public final class Geometries{
@@ -8,7 +7,7 @@ public final class Geometries{
         throw new AssertionError();
     }
 
-    public static boolean splitConvex(FloatSeq inside, FloatSeq outside, float[] points, int offset, int length, int stride, float hsNorX, float hsNorY, float hsDst){
+    public static boolean splitConvex(FloatSeq inside, FloatSeq outside, float[] points, int offset, int length, int stride, ConvexSplitInterpolator lerp, float hsNorX, float hsNorY, float hsDst){
         if(stride < 2) throw new IllegalArgumentException("First two elements must be x, y");
         if(length % stride != 0) throw new IllegalArgumentException("Expected a tuple of (x, y, ..) pairs");
         if(length < 3 * stride) return false;
@@ -59,15 +58,14 @@ public final class Geometries{
         }
 
         a.addAll(points, offset, intersect1i + stride);
-        a.ensureCapacity(2 * stride);
         int point1 = a.size;
         for(int i = 0, next1 = (intersect1i + stride) % length; i < stride; i++){
-            a.add(Mathf.lerp(points[offset + intersect1i + i], points[offset + next1 + i], intersect1));
+            a.add(lerp.lerp(points[offset + intersect1i + i], points[offset + next1 + i], intersect1, i));
         }
         int point2 = a.size;
         for(int i = 0; i < stride; i++){
             int next = (intersect2i + stride) % length;
-            a.add(Mathf.lerp(points[offset + intersect2i + i], points[offset + next + i], intersect2));
+            a.add(lerp.lerp(points[offset + intersect2i + i], points[offset + next + i], intersect2, i));
         }
         a.addAll(points, offset + intersect2i + stride, length - (intersect2i + stride));
 
@@ -98,5 +96,9 @@ public final class Geometries{
 
         if((fa >= 0f) == (fb >= 0f)) return Float.NaN;
         return fa / (fa - fb);
+    }
+
+    public interface ConvexSplitInterpolator{
+        float lerp(float from, float to, float t, int vertex);
     }
 }

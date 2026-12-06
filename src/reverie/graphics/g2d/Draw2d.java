@@ -4,12 +4,14 @@ import arc.graphics.*;
 import arc.graphics.Texture.*;
 import arc.graphics.g2d.*;
 import arc.math.*;
+import arc.math.geom.*;
 import arc.struct.*;
 import arc.util.*;
 import arc.util.noise.*;
 import arc.util.pooling.*;
 import reverie.graphics.gl.*;
 import reverie.util.*;
+import reverie.util.Geometries.*;
 
 import java.nio.*;
 
@@ -24,7 +26,7 @@ public final class Draw2d{
     private static RFrameBuffer scene;
     private static final IntBuffer viewport = Buffers.newIntBuffer(4);
 
-    private static final Pool<float[]> verticesPool = new ConcurrentPool<>(){
+    public static final Pool<float[]> verticesPool = new ConcurrentPool<>(){
         @Override
         protected float[] newObject(){
             return new float[4 * VERTEX_SIZE];
@@ -32,9 +34,9 @@ public final class Draw2d{
     };
 
     private static final Iridescent[] iridescentStrips = {
-        new Iridescent(314, Color.red, 32f, 128f, 1f / 6f),
-        new Iridescent(159, Color.green, 28f, 96f, -1f / 8.4f),
-        new Iridescent(261, Color.blue, 24f, 156f, 1f / 10.8f),
+        new Iridescent(314, new Vec2().trns(0f, 0.36f), Color.red, 8f, 128.92753f, new Vec3(1.14681f / 12f, 1f / 45.1635f, 1.65136f / 64f)),
+        new Iridescent(159, new Vec2().trns(120f, 0.36f), Color.green, 7f, 96.12533f, new Vec3(-1.59612f / 16f, 1f / 69.1624f, 1.27831f / 64f)),
+        new Iridescent(261, new Vec2().trns(240f, 0.36f), Color.blue, 6f, 156.59086f, new Vec3(1.91235f / 20f, 1f / 82.6356f, 0.81236f / 64f)),
     };
 
     private Draw2d(){
@@ -90,7 +92,7 @@ public final class Draw2d{
         float mixColor = Draw.getMixColorPacked();
 
         if(!Mathf.zero(rotation)){
-            //bottom left and top right corner points relative to origin
+            // bottom left and top right corner points relative to origin
             float worldOriginX = x + originX;
             float worldOriginY = y + originY;
             float fx = -originX;
@@ -172,34 +174,38 @@ public final class Draw2d{
         }
     }
 
-    public static void iridescent(TextureRegion region, float x, float y){
-        iridescent(region, x, y, region.width * region.scl() * xscl, region.height * region.scl() * yscl);
+    public static void iridescent(TextureRegion region, float x, float y, IridescentFloat displace, IridescentFloat alpha){
+        iridescent(region, x, y, region.width * region.scl() * xscl, region.height * region.scl() * yscl, displace, alpha);
     }
 
-    public static void iridescent(TextureRegion region, float x, float y, float w, float h){
-        iridescent(region, x - w / 2f, y - h / 2f, 0f, 0f, w, h, 0f);
+    public static void iridescent(TextureRegion region, float x, float y, float w, float h, IridescentFloat displace, IridescentFloat alpha){
+        iridescent(region, x - w / 2f, y - h / 2f, 0f, 0f, w, h, 0f, displace, alpha);
     }
 
-    public static void iridescent(TextureRegion region, float x, float y, float originX, float originY, float width, float height, float rotation){
+    public static void iridescent(TextureRegion region, float x, float y, float originX, float originY, float width, float height, float rotation, IridescentFloat displace, IridescentFloat alpha){
         var out = verticesPool.obtain();
         try{
             vertices(out, 0, region, x, y, originX, originY, width, height, rotation);
-            iridescent(region.texture, out, 0, true);
+            iridescent(region.texture, out, 0, out.length, displace, alpha);
         }finally{
             verticesPool.free(out);
         }
     }
 
-    public static void iridescent(Texture texture, float[] vertices, int offset, boolean quad){
+    public static void iridescent(Texture texture, float[] vertices, int offset, int length, IridescentFloat displace, IridescentFloat alpha){
         Draw.blend(Blending.additive);
 
         // vertices.length >= n * SpriteBatch.VERTEX_SIZE, n = quad ? 4 : 3
         FloatSeq seqA = floatArrayPool.obtain(), seqB = floatArrayPool.obtain(), seqC = floatArrayPool.obtain(), seqD = floatArrayPool.obtain();
-        var c = colorPool.obtain();
+        Color c1 = colorPool.obtain(), c2 = colorPool.obtain();
+        ConvexSplitInterpolator lerp = (from, to, t, v) -> v == 2 || v == 5
+            ? c1.set(Color.floatToIntColor(from)).lerp(c2.set(Color.floatToIntColor(to)), t).toFloatBits()
+            : Mathf.lerp(from, to, t);
+
         try{
             // TODO: optimize all of these, if possible
             for(var strip : iridescentStrips){
-                seqA.addAll(vertices, offset, (quad ? 4 : 3) * VERTEX_SIZE);
+                seqA.addAll(vertices, offset, length);
 
                 float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY,
                     maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
@@ -212,8 +218,10 @@ public final class Draw2d{
                     maxY = Math.max(maxY, y);
                 }
 
-                int minSliceX = Mathf.ceil(minX / strip.cut), minSliceY = Mathf.ceil(minY / strip.cut),
-                    maxSliceX = Mathf.floor(maxX / strip.cut), maxSliceY = Mathf.floor(maxY / strip.cut);
+                int minSliceX = Mathf.floor(minX / strip.cut) + 1,
+                    minSliceY = Mathf.floor(minY / strip.cut) + 1,
+                    maxSliceX = Math.max(minSliceX, Mathf.ceil(maxX / strip.cut)),
+                    maxSliceY = Math.max(minSliceY, Mathf.ceil(maxY / strip.cut));
 
                 FloatSeq tmp;
                 for(int y = minSliceY; y <= maxSliceY; y++){
@@ -224,7 +232,7 @@ public final class Draw2d{
                         tmp = seqB;
                         seqB = seqA;
                         seqA = tmp;
-                    }else if(!Geometries.splitConvex(seqB, seqD, seqA.items, 0, seqA.size, VERTEX_SIZE, 0f, -1f, y * -strip.cut))
+                    }else if(!Geometries.splitConvex(seqB, seqD, seqA.items, 0, seqA.size, VERTEX_SIZE, lerp, 0f, -1f, y * -strip.cut))
                         continue;
 
                     seqA.clear();
@@ -236,18 +244,26 @@ public final class Draw2d{
                             tmp = seqA;
                             seqA = seqB;
                             seqB = tmp;
-                        }else if(!Geometries.splitConvex(seqA, seqC, seqB.items, 0, seqB.size, VERTEX_SIZE, -1f, 0f, x * -strip.cut))
+                        }else if(!Geometries.splitConvex(seqA, seqC, seqB.items, 0, seqB.size, VERTEX_SIZE, lerp, -1f, 0f, x * -strip.cut))
                             continue;
 
                         seqB.clear();
                         for(int i = 0; i < seqA.size; i += VERTEX_SIZE){
+                            float d = displace.get(seqA.items[i], seqA.items[i + 1]);
+                            float a = alpha.get(seqA.items[i], seqA.items[i + 1]);
                             float n = Simplex.noise3d(
                                 strip.seed, 2d, 0.5d, 1d / strip.scale,
-                                seqA.items[i] - camera.position.x, seqA.items[i + 1] - camera.position.y, renderer.getDisplayScale() * strip.scale / 3f
+                                91553.66294f + seqA.items[i] - camera.position.x, 26583.91358f + seqA.items[i + 1] - camera.position.y, renderer.getDisplayScale() * strip.scale / 3f
                             );
-                            seqA.items[i] += 0.5f * n * Mathf.cos(Time.time * strip.timeScale);
-                            seqA.items[i + 1] += 0.5f * n * Mathf.sin(Time.time * strip.timeScale);
-                            seqA.items[i + 2] = c.set(Color.floatToIntColor(seqA.items[i + 2])).mul(strip.color).mulA(Interp.pow2Out.apply(n * n)).toFloatBits();
+
+                            float off = Mathf.sin(strip.times.z * Time.time + seqA.items[i] / 64f + seqA.items[i + 1] / 64f);
+                            float ang = strip.times.x * Time.time + 0.3f * off + strip.times.y * (seqA.items[i] + seqA.items[i + 1]);
+                            float mag = d * 0.64f * n * Interp.pow3Out.apply(off * off);
+
+                            seqA.items[i] += d * strip.offset.x + mag * Mathf.cos(ang);
+                            seqA.items[i + 1] += d * strip.offset.y + mag * Mathf.sin(ang);
+                            seqA.items[i + 2] = c1.set(Color.floatToIntColor(seqA.items[i + 2])).mul(strip.color).mulA(a * (0.8f * Interp.pow4Out.apply(n * n) + off * off * 0.2f)).toFloatBits();
+                            seqA.items[i + 5] = c1.set(Color.floatToIntColor(seqA.items[i + 5])).mul(strip.color).mulA(Math.max(n, 0f) * 0.64f).toFloatBits();
                         }
                         convex(texture, seqA.items, 0, seqA.size);
 
@@ -272,7 +288,8 @@ public final class Draw2d{
             floatArrayPool.free(seqB);
             floatArrayPool.free(seqC);
             floatArrayPool.free(seqD);
-            colorPool.free(c);
+            colorPool.free(c1);
+            colorPool.free(c2);
             Draw.blend();
         }
     }
@@ -281,6 +298,13 @@ public final class Draw2d{
         if(length < VERTEX_SIZE) return;
         if(length % VERTEX_SIZE != 0)
             throw new IllegalArgumentException("length must be a multiple of SpriteBatch.VERTEX_SIZE (6)");
+
+        // short-circuit for a common case where the vertices already describe a quad
+        // no need to pool another float array in that case
+        if(length == 4 * VERTEX_SIZE){
+            Draw.vert(texture, vertices, offset, 4 * VERTEX_SIZE);
+            return;
+        }
 
         var out = verticesPool.obtain();
         try{
@@ -308,5 +332,9 @@ public final class Draw2d{
         void get(Texture scene, int x, int y, int width, int height);
     }
 
-    private record Iridescent(int seed, Color color, float cut, float scale, float timeScale){}
+    public interface IridescentFloat{
+        float get(float x, float y);
+    }
+
+    private record Iridescent(int seed, Vec2 offset, Color color, float cut, float scale, Vec3 times){}
 }
