@@ -1,5 +1,7 @@
 package reverie.util;
 
+import arc.graphics.*;
+import arc.math.*;
 import arc.struct.*;
 
 public final class Geometries{
@@ -7,7 +9,7 @@ public final class Geometries{
         throw new AssertionError();
     }
 
-    public static boolean splitConvex(FloatSeq inside, FloatSeq outside, float[] points, int offset, int length, int stride, ConvexSplitInterpolator lerp, float hsNorX, float hsNorY, float hsDst){
+    public static boolean splitConvex(FloatSeq inside, FloatSeq outside, float[] points, int offset, int length, int stride, ConvexSplitLerp lerp, float hsNorX, float hsNorY, float hsDst){
         if(stride < 2) throw new IllegalArgumentException("First two elements must be x, y");
         if(length % stride != 0) throw new IllegalArgumentException("Expected a tuple of (x, y, ..) pairs");
         if(length < 3 * stride) return false;
@@ -98,7 +100,21 @@ public final class Geometries{
         return fa / (fa - fb);
     }
 
-    public interface ConvexSplitInterpolator{
+    public interface ConvexSplitLerp{
+        ConvexSplitLerp sprite = (from, to, t, vertex) -> {
+            if(vertex == 2 || vertex == 5){
+                int a = Color.floatToIntColor(from), b = Color.floatToIntColor(to);
+                return Color.toFloatBits(
+                    Mathf.lerp(Color.ri(a) / 255f, Color.ri(b) / 255f, t),
+                    Mathf.lerp(Color.gi(a) / 255f, Color.gi(b) / 255f, t),
+                    Mathf.lerp(Color.bi(a) / 255f, Color.bi(b) / 255f, t),
+                    Mathf.lerp(Color.ai(a) / 255f, Color.ai(b) / 255f, t)
+                );
+            }else{
+                return Mathf.lerp(from, to, t);
+            }
+        };
+
         float lerp(float from, float to, float t, int vertex);
     }
 }

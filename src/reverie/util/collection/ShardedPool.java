@@ -1,0 +1,144 @@
+package reverie.util.collection;
+
+import arc.struct.*;
+import arc.util.pooling.*;
+
+import java.util.*;
+import java.util.concurrent.atomic.*;
+
+import static reverie.util.Atomics.*;
+
+@SuppressWarnings("unchecked")
+public abstract class ShardedPool<T> extends Pool<T>{
+    private static final int lockFlag = 1 << (Integer.SIZE - 1);
+    private static final int mask = ~lockFlag;
+
+    private final ThreadLocal<Seq<T>> localStacks;
+    private final int localMaxCapacity;
+
+    private final AtomicInteger globalLength = new AtomicInteger(0);
+    private T[] globalArray;
+    private final int globalMaxCapacity;
+
+    public ShardedPool(){
+        this(16, 4096, Integer.MAX_VALUE);
+    }
+
+    public ShardedPool(int initialCapacity, int localMaxCapacity, int globalMaxCapacity){
+        super(0, Integer.MAX_VALUE);
+
+        if(localMaxCapacity < 1)
+            throw new IllegalArgumentException("Local maximum capacity must be a positive integer");
+        if(globalMaxCapacity < 1)
+            throw new IllegalArgumentException("Global maximum capacity must be a positive integer");
+        if(initialCapacity < 0)
+            throw new IllegalArgumentException("Initial capacity must be a non-negative integer");
+        if(initialCapacity > localMaxCapacity || initialCapacity > globalMaxCapacity)
+            throw new IllegalArgumentException("Initial capacity must not be larger than max capacity");
+
+        this.localStacks = ThreadLocal.withInitial(() -> new Seq<>(initialCapacity));
+        this.localMaxCapacity = localMaxCapacity;
+        this.globalArray = (T[])new Object[initialCapacity];
+        this.globalMaxCapacity = globalMaxCapacity;
+    }
+
+    @Override
+    public T obtain(){
+        T object;
+        if((object = obtainLocal()) != null) return object;
+        if((object = obtainGlobal()) != null) return object;
+        return newObject();
+    }
+
+    protected T obtainLocal(){
+        var stack = localStacks.get();
+        return stack.isEmpty() ? null : stack.pop();
+    }
+
+    protected T obtainGlobal(){
+        int length = getOpaque(globalLength) & mask;
+        while(true){
+            if(length == 0) return null; // don't bother busy-waiting, just allocate a new one immediately
+
+            int newLength = length - 1, actualLength;
+            if((actualLength = compareExchangeAcquire(globalLength, length, newLength | lockFlag)) != length){
+                length = actualLength & mask;
+                continue;
+            }
+
+            var object = globalArray[newLength];
+            globalArray[newLength] = null;
+
+            setRelease(globalLength, newLength);
+            return object;
+        }
+    }
+
+    @Override
+    public void free(T object){
+        reset(object);
+        if(!freeLocal(object)) freeGlobal(object);
+    }
+
+    protected boolean freeLocal(T object){
+        var stack = localStacks.get();
+        if(stack.size == localMaxCapacity) return false;
+        else if(stack.size == stack.items.length)
+            stack.items = Arrays.copyOf(stack.items, grow(stack.items.length, localMaxCapacity));
+
+        stack.items[stack.size++] = object;
+        return true;
+    }
+
+    protected void freeGlobal(T object){
+        int length = getOpaque(globalLength) & mask;
+        while(true){
+            if(length == globalMaxCapacity) return; // don't bother busy-waiting, there are a lot more objects in here
+
+            int newLength = length + 1, actualLength;
+            if((actualLength = compareExchangeAcquire(globalLength, length, newLength | lockFlag)) != length){
+                length = actualLength & mask;
+                continue;
+            }
+
+            int committedLength = length;
+            try{
+                if(globalArray.length <= length)
+                    globalArray = Arrays.copyOf(globalArray, grow(globalArray.length, globalMaxCapacity));
+
+                globalArray[length] = object;
+                committedLength = newLength;
+            }finally{
+                setRelease(globalLength, committedLength);
+            }
+
+            return;
+        }
+    }
+
+    @Override
+    public void freeAll(Seq<T> objects){
+        var items = objects.items;
+        for(int i = 0, len = objects.size; i < len; i++){
+            free(items[i]);
+        }
+    }
+
+    // these deliberately don't modify the global stack
+    @Override
+    public void clear(){
+        localStacks.get().clear();
+    }
+
+    @Override
+    public int getFree(){
+        return localStacks.get().size;
+    }
+
+    private static int grow(int current, int max){
+        if(current == 0) return Math.min(max, 8);
+
+        int grown = (current & (1 << (Integer.SIZE - 2))) != 0 ? Integer.MAX_VALUE : current << 1;
+        return Math.min(max, grown);
+    }
+}

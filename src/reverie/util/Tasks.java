@@ -3,23 +3,30 @@ package reverie.util;
 import arc.func.*;
 import arc.struct.*;
 import arc.util.*;
+import arc.util.pooling.*;
 import mindustry.mod.*;
 import reverie.*;
+import reverie.graphics.g2d.*;
 
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 
 import static arc.Core.*;
+import static mindustry.Vars.*;
+import static reverie.util.Temporaries.*;
 
-@SuppressWarnings({"deprecation", "RedundantSuppression"}) // This one is a bit weird.
-public final class Tasks{                                  // Gradle thinks `Thread#getId()` is deprecated, but IntelliJ thinks it is not.
-    private static final ThreadLocal<Seq<Runnable>> tasks = ThreadLocal.withInitial(() -> new Seq<>(Runnable.class));
+@SuppressWarnings({"deprecation", "RedundantSuppression"}) // this one is a bit weird
+public final class Tasks{                                  // Gradle thinks `Thread#getId()` is deprecated, but IntelliJ thinks it is not
+    private static final boolean disableMt = false; // for debugging
+    private static final ThreadLocal<Seq<Runnable>> tasks = ThreadLocal.withInitial(() -> new Seq<>(false, 4096, Runnable.class));
     private static final ForkJoinPool pool;
 
     private static volatile long mainThreadId = -1;
 
     static{
-        if(Api.level >= Api.commonForkJoinPool){
+        if(!disableMt && Api.level >= Api.commonForkJoinPool){
+            // invoke the method reflectively so d8 does not desugar it into a fallback common pool
             pool = Reflect.invoke(ForkJoinPool.class, "commonPool");
         }else{
             pool = null;
@@ -32,7 +39,30 @@ public final class Tasks{                                  // Gradle thinks `Thr
 
     /** Safety: Must be called from {@link Mod#Mod()} off the main thread. */
     public static void initMainThread(){
-        blockingPostOrNow(() -> mainThreadId = Thread.currentThread().getId());
+        blockingPostOrNow(() -> {
+            mainThreadId = Thread.currentThread().getId();
+            scope(scope -> {
+                // initialize as many thread-local states as possible
+                for(int i = 0, len = OS.cores * 4; i < len; i++)
+                    scope.get(() -> {
+                        tasks.get();
+
+                        primePool(boolArrayPool);
+                        primePool(floatArrayPool);
+                        primePool(colorPool);
+
+                        if(!headless){
+                            primePool(Draw2d.verticesPool);
+                        }
+                    });
+            });
+
+            return null;
+        });
+    }
+
+    private static <T> void primePool(Pool<T> pool){
+        pool.free(pool.obtain());
     }
 
     public static void postOrNow(Runnable run){
@@ -99,22 +129,22 @@ public final class Tasks{                                  // Gradle thinks `Thr
 
             @Override
             public void compute(){
-                if(end - start == 1){
-                    try{
-                        tasks[start].run();
-                    }catch(Throwable t){
-                        error.compareAndSet(null, t);
-                    }finally{
-                        propagateCompletion();
-                    }
-                    return;
+                int lo = start, hi = end;
+                while(hi - lo > 1){
+                    int mid = (lo + hi) >>> 1;
+                    addToPendingCount(1);
+
+                    new ScopeTask(this, tasks, mid, hi, error).fork();
+                    hi = mid;
                 }
 
-                int mid = (start + end) >>> 1;
-                addToPendingCount(1);
-
-                new ScopeTask(this, tasks, mid, end, error).fork();
-                new ScopeTask(this, tasks, start, mid, error).compute();
+                try{
+                    if(lo < hi) tasks[lo].run();
+                }catch(Throwable t){
+                    error.compareAndSet(null, t);
+                }finally{
+                    propagateCompletion();
+                }
             }
         }
 
@@ -125,6 +155,10 @@ public final class Tasks{                                  // Gradle thinks `Thr
             try{
                 scope.get(stack::add);
                 if(stack.size == start) return;
+                else if(stack.size == start + 1){
+                    stack.items[start].run();
+                    return;
+                }
 
                 AtomicReference<Throwable> error = new AtomicReference<>(null);
                 pool.invoke(new ScopeTask(null, stack.items, start, stack.size, error));
@@ -132,7 +166,8 @@ public final class Tasks{                                  // Gradle thinks `Thr
                 var t = error.get();
                 if(t != null) throw new RuntimeException(t);
             }finally{
-                stack.setSize(start);
+                Arrays.fill(stack.items, start, stack.size, null);
+                stack.size = start;
             }
         }else{
             scope.get(Runnable::run);

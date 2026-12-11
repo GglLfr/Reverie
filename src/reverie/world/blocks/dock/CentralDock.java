@@ -21,16 +21,16 @@ import static reverie.util.Temporaries.*;
 public class CentralDock extends CoreBlock{
     public Interp
         entryDisplace = new Curve()
-        .with(Interp.one, 0f, 84f, 0f, 32f)
-        .with(Interp.pow2In, 84f, 120f, 32f, 1f)
+        .with(Interp.one, 0f, 84f, 0f, 24f)
+        .with(Interp.pow2In, 84f, 120f, 24f, 1f)
         .normalize(),
         entryFuseWidth = new Curve()
             .with(Interp.circleOut, 0f, 45f, 0f, 12f)
-            .with(Interp.pow3In, 45f, 120f, 12f, 0f)
+            .with(Interp.pow5In, 45f, 120f, 12f, 0f)
             .normalize(),
         entryFuseLength = new Curve()
-            .with(Interp.one, 0f, 100f, 0f, 120f)
-            .with(Interp.pow2In, 100f, 120f, 120f, 0f)
+            .with(Interp.one, 0f, 100f, 0f, 128f)
+            .with(Interp.pow2In, 100f, 120f, 128f, 48f)
             .normalize();
 
     public float entryFuseIntrude = 4f;
@@ -143,7 +143,7 @@ public class CentralDock extends CoreBlock{
 
                             Draw.z(Layer.bullet - 0.9f);
                             Draw.blend(Blending.additive);
-                            Draw2d.iridescent(reg.texture, out, 0, out.length, (x, y) -> 2f * d * (float)Math.exp(-Mathf.dst(x, y, this.x, this.y) / 48f), (x, y) -> 1f);
+                            Draw2d.iridescent(reg.texture, out, 0, out.length, (x, y) -> 2f * d * (float)Math.exp(-Mathf.dst(x, y, this.x, this.y) / 64f), (x, y) -> 1f);
                         }
                     }
                 }finally{

@@ -15,6 +15,19 @@ public final class Iterables{
         return dst;
     }
 
+    public static <S, T> T[] parallelMap(T[] dst, S[] src, int batch, Func<S, T> mapper){
+        if(dst.length < src.length) dst = Arrays.copyOf(dst, src.length);
+
+        T[] finalDst = dst;
+        Tasks.scope(scope -> split(src, 0, src.length, Math.max(batch, 1), (start, end) -> scope.get(() -> {
+            for(int i = start; i < end; i++){
+                finalDst[i] = mapper.get(src[i]);
+            }
+        })));
+
+        return finalDst;
+    }
+
     public static <T> int foldi(T[] collection, int init, IntFold<T> folder){
         for(var t : collection) init = folder.fold(init, t);
         return init;

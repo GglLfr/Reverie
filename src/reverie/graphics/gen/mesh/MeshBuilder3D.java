@@ -56,7 +56,7 @@ public final class MeshBuilder3D{
         }
 
         int vertexCountFinal = vertexCount;
-        Tasks.scope(scope -> Iterables.split(grid.tiles, 1024, (start, end) -> scope.get(() -> {
+        Tasks.scope(scope -> Iterables.split(grid.tiles, 4096, (start, end) -> scope.get(() -> {
             var indices = vertexCountFinal < 65536 ? new short[3] : null;
 
             var col = new Color();

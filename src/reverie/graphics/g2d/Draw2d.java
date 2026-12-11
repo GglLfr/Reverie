@@ -12,6 +12,7 @@ import arc.util.pooling.*;
 import reverie.graphics.gl.*;
 import reverie.util.*;
 import reverie.util.Geometries.*;
+import reverie.util.collection.*;
 
 import java.nio.*;
 
@@ -26,7 +27,7 @@ public final class Draw2d{
     private static RFrameBuffer scene;
     private static final IntBuffer viewport = Buffers.newIntBuffer(4);
 
-    public static final Pool<float[]> verticesPool = new ConcurrentPool<>(){
+    public static final Pool<float[]> verticesPool = new ShardedPool<>(64, 4096, Integer.MAX_VALUE){
         @Override
         protected float[] newObject(){
             return new float[4 * VERTEX_SIZE];
@@ -197,11 +198,7 @@ public final class Draw2d{
 
         // vertices.length >= n * SpriteBatch.VERTEX_SIZE, n = quad ? 4 : 3
         FloatSeq seqA = floatArrayPool.obtain(), seqB = floatArrayPool.obtain(), seqC = floatArrayPool.obtain(), seqD = floatArrayPool.obtain();
-        Color c1 = colorPool.obtain(), c2 = colorPool.obtain();
-        ConvexSplitInterpolator lerp = (from, to, t, v) -> v == 2 || v == 5
-            ? c1.set(Color.floatToIntColor(from)).lerp(c2.set(Color.floatToIntColor(to)), t).toFloatBits()
-            : Mathf.lerp(from, to, t);
-
+        Color c1 = colorPool.obtain();
         try{
             // TODO: optimize all of these, if possible
             for(var strip : iridescentStrips){
@@ -232,7 +229,7 @@ public final class Draw2d{
                         tmp = seqB;
                         seqB = seqA;
                         seqA = tmp;
-                    }else if(!Geometries.splitConvex(seqB, seqD, seqA.items, 0, seqA.size, VERTEX_SIZE, lerp, 0f, -1f, y * -strip.cut))
+                    }else if(!Geometries.splitConvex(seqB, seqD, seqA.items, 0, seqA.size, VERTEX_SIZE, ConvexSplitLerp.sprite, 0f, -1f, y * -strip.cut))
                         continue;
 
                     seqA.clear();
@@ -244,7 +241,7 @@ public final class Draw2d{
                             tmp = seqA;
                             seqA = seqB;
                             seqB = tmp;
-                        }else if(!Geometries.splitConvex(seqA, seqC, seqB.items, 0, seqB.size, VERTEX_SIZE, lerp, -1f, 0f, x * -strip.cut))
+                        }else if(!Geometries.splitConvex(seqA, seqC, seqB.items, 0, seqB.size, VERTEX_SIZE, ConvexSplitLerp.sprite, -1f, 0f, x * -strip.cut))
                             continue;
 
                         seqB.clear();
@@ -289,7 +286,6 @@ public final class Draw2d{
             floatArrayPool.free(seqC);
             floatArrayPool.free(seqD);
             colorPool.free(c1);
-            colorPool.free(c2);
             Draw.blend();
         }
     }

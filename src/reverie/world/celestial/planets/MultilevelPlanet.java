@@ -83,11 +83,11 @@ public class MultilevelPlanet extends BasePlanet{
 
     public class MultilevelMesh implements GenericMesh{
         private boolean disposed = false;
-        private final GenericMesh[] meshes;
+        private GenericMesh[] meshes;
 
         {
             Timers.mark();
-            meshes = Iterables.map(new GenericMesh[0], specs, MultilevelSpec::createMesh);
+            meshes = Iterables.parallelMap(new GenericMesh[specs.length], specs, 1, MultilevelSpec::createMesh);
 
             Log.debug("@ Took @ms to generate planet mesh for @.", logTag, Timers.elapsed(), localizedName);
         }

@@ -3,10 +3,10 @@ package reverie.util.reflect;
 import java.lang.reflect.*;
 
 @SuppressWarnings("unchecked")
-final class ReferenceReflect<C, T> implements ReferenceField<C, T>{
+final class RefFieldReflect<C, T> implements RefField<C, T>{
     final Field field;
 
-    ReferenceReflect(Field field){
+    RefFieldReflect(Field field){
         this.field = field;
     }
 

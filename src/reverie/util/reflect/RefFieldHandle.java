@@ -4,10 +4,10 @@ import java.lang.invoke.*;
 import java.lang.reflect.*;
 
 @SuppressWarnings("unchecked")
-final class ReferenceHandle<C, T> implements ReferenceField<C, T>{
+final class RefFieldHandle<C, T> implements RefField<C, T>{
     final MethodHandle getter, setter;
 
-    ReferenceHandle(Field field){
+    RefFieldHandle(Field field){
         int mods = field.getModifiers();
         try{
             var lookup = MethodHandles.lookup();
