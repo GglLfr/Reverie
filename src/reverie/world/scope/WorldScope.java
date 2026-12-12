@@ -1,12 +1,6 @@
 package reverie.world.scope;
 
-import arc.*;
 import arc.func.*;
-import arc.graphics.*;
-import mindustry.*;
-import mindustry.game.EventType.*;
-import mindustry.game.*;
-import reverie.graphics.gl.*;
 import reverie.world.scope.adapters.*;
 
 public class WorldScope{
@@ -23,45 +17,6 @@ public class WorldScope{
 
     private int depth = 0;
     private final Adapter[] adapters = new Adapter[adapterProviders.length];
-
-    public static Object[] test(){
-        var scope = new WorldScope();
-        try{
-            scope.capture(() -> {
-                var oldRules = Vars.state.rules;
-                var rules = new Rules();
-
-                Vars.logic.reset();
-                Vars.world.loadMap(Vars.maps.byName("Ancient Caldera"), rules);
-
-                rules.retainContentFields(oldRules);
-                Vars.state.rules = rules;
-                Vars.state.rules.sector = null;
-                Vars.state.rules.editor = false;
-                Events.fire(new RulesLoadEvent(Vars.state.rules));
-                Vars.logic.play();
-                Events.fire(Trigger.newGame);
-            });
-        }catch(ScopeOverflowException e){
-            throw new RuntimeException(e);
-        }
-
-        var fbo = new RFrameBuffer();
-        Events.run(Trigger.update, () -> {
-            try{
-                scope.capture(() -> {
-                    Vars.logic.update();
-
-                    fbo.resize(Core.graphics.getWidth(), Core.graphics.getHeight());
-                    fbo.begin(Color.clear);
-                    Vars.renderer.update();
-                    fbo.end();
-                });
-            }catch(ScopeOverflowException ignored){}
-        });
-
-        return new Object[]{scope, fbo};
-    }
 
     public WorldScope(){
         int i = 0;
