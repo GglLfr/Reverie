@@ -178,21 +178,17 @@ project(":"){
     val dexOutput = layout.buildDirectory.file("dex/Dex.jar")
     val dex = tasks.register<Exec>("dex"){
         description = "Runs `d8` against the desktop JAR to build an ART bytecode."
-        dependsOn(jar) // Explicitly depend on :jar since there were no implicit dependencies.
         outputs.file(dexOutput).withPropertyName("output")
 
         val androidSdkVersion = providers.gradleProperty("androidSdkVersion").get()
         val androidBuildVersion = providers.gradleProperty("androidBuildVersion").get()
         val androidMinVersion = providers.gradleProperty("androidMinVersion").get()
-        val dexClasses = zipTree(jar.flatMap{it.archiveFile}).matching{
-            include("**/*.class")
-            exclude("reverie/util/reflect/*Handle.class") // Exclude `MethodHandle`-based classes.
-        }
+        val desktopJar = jar.flatMap{it.archiveFile}
 
         inputs.property("sdkVersion", androidSdkVersion)
         inputs.property("buildVersion", androidBuildVersion)
         inputs.property("minVersion", androidMinVersion)
-        inputs.files(dexClasses).withPropertyName("dexClasses").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.files(desktopJar).withPropertyName("jarOutput")
 
         val classpaths = files(configurations.compileClasspath, configurations.runtimeClasspath)
         inputs.files(classpaths).withPropertyName("artClasspaths").withNormalizer(ClasspathNormalizer::class.java)
@@ -209,8 +205,8 @@ project(":"){
             if(!d8.exists()) throw GradleException("Android SDK `build-tools;$androidBuildVersion` isn't installed or is corrupted")
 
             // Initialize a release build.
-            val command = arrayListOf("$d8", "--release", "--min-api", androidMinVersion, "--output", "${dexOutput.get().asFile.absolutePath}")
-            command.addAll(dexClasses.files.map{it.absolutePath})
+            val input = desktopJar.get().asFile
+            val command = arrayListOf("$d8", "--release", "--min-api", androidMinVersion, "--output", "${dexOutput.get().asFile.absolutePath}", "$input")
 
             // Include all compile and runtime classpath.
             classpaths.forEach{

@@ -21,11 +21,11 @@ public class Reverie extends Mod{
     protected static LoadedMod mod;
 
     public Reverie(){
+        Tasks.initMainThread();
         if(OS.hasEnvFlag("REVERIE_DEBUG")){
             Debugs.init();
         }
 
-        Tasks.initMainThread();
         Events.on(FileTreeInitEvent.class, e -> app.post(() -> {
             mod = mods.getMod(Reverie.class);
             if(isModEnabled()){

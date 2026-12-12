@@ -3,11 +3,8 @@ package reverie;
 public final class Api{
     public static final int level;
 
+    // min SDK on Android is 26
     public static final int
-        commonForkJoinPool = 24,
-    // technically this should be 26, but there's no easy way to selectively dex polymorphic-signature calls
-    // so only enable method handles on desktop
-    methodHandle = Integer.MAX_VALUE,
         memoryOrder = 33;
 
     static{
