@@ -82,12 +82,12 @@ public final class Geometries{
         // let A = (x1, y1), B = (x2, y2), N = (hsNorX, hsNorY), d = hsDst
         //
         // P(t) = A + t(B - A),     P(0) = A, P(1) = B,      t ∈ [0, 1]
-        // f(x) = N·x - d,                                f(x) < 0 means x is outside the half-space
+        // f(x) = N·x - d,                                f(x) < 0 means x is outside the half-space.
         //
-        // f(A), f(B) < 0: both points are outside the half-space
-        // f(A), f(B) > 0: both points are inside the half-space
+        // f(A), f(B) < 0: both points are outside the half-space.
+        // f(A), f(B) > 0: both points are inside the half-space.
         //
-        // otherwise, intersection lies somewhere
+        // Otherwise, intersection lies somewhere:
         //          f(P(t)) = 0
         //  f(A + t(B - A)) = 0
         // N·(A + t(B - A)) = d
@@ -101,6 +101,7 @@ public final class Geometries{
     }
 
     public interface ConvexSplitLerp{
+        // TODO: v9 changes texture coordinates to be 3D to include texture index.
         ConvexSplitLerp sprite = (from, to, t, vertex) -> {
             if(vertex == 2 || vertex == 5){
                 int a = Color.floatToIntColor(from), b = Color.floatToIntColor(to);

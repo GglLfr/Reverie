@@ -94,7 +94,7 @@ public class CentralDock extends CoreBlock{
 
                         for(int i = 0; i < 4; i++){
                             float
-                                // TODO: these functions are not thread-safe
+                                // TODO: These functions are not thread-safe.
                                 lbx = x + Angles.trnsx(i * 90f, size * 4f - entryFuseIntrude + dl / 2f, -w / 2f),
                                 lby = y + Angles.trnsy(i * 90f, size * 4f - entryFuseIntrude + dl / 2f, -w / 2f),
 
@@ -107,7 +107,7 @@ public class CentralDock extends CoreBlock{
                                 rbx = x + Angles.trnsx(i * 90f, size * 4f - entryFuseIntrude + dl / 2f + l, -w / 2f),
                                 rby = y + Angles.trnsy(i * 90f, size * 4f - entryFuseIntrude + dl / 2f + l, -w / 2f);
 
-                            // TODO: extract this into a dedicated function in Draw2d
+                            // TODO: Extract this into a dedicated function in Draw2d.
                             var reg = atlas.find(r == 0 ? "circle-shadow" : "circle");
                             out[0] = lbx;
                             out[1] = lby;

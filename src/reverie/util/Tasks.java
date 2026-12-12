@@ -15,8 +15,8 @@ import static mindustry.Vars.*;
 import static reverie.util.Temporaries.*;
 
 public final class Tasks{
-    private static final boolean disableMt = false; // for debugging
-    private static final ThreadLocal<Seq<Runnable>> tasks = ThreadLocal.withInitial(() -> new Seq<>(false, 4096, Runnable.class));
+    private static final boolean disableMt = false; // For debugging.
+    private static final ThreadLocal<Seq<Runnable>> tasks = Threads.local(() -> new Seq<>(false, 4096, Runnable.class));
     private static final ForkJoinPool pool = disableMt ? null : ForkJoinPool.commonPool();
 
     private static Thread mainThread;
@@ -30,7 +30,7 @@ public final class Tasks{
         if(mainThread == null) throw new IllegalStateException("Core.app does not have a main thread");
 
         scope(scope -> {
-            // initialize as many thread-local states as possible
+            // Initialize as many thread-local states as possible.
             for(int i = 0, len = OS.cores * 4; i < len; i++)
                 scope.get(() -> {
                     tasks.get();

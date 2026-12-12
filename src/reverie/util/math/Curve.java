@@ -24,9 +24,9 @@ public class Curve implements Interp{
         int insert = 0, i = 0;
         for(var it = parts.iterator(); it.hasNext(); i++){
             var p = it.next();
-            if(p.start >= start && p.end <= end){ // remove previous functions that would get shadowed...
+            if(p.start >= start && p.end <= end){ // Remove previous functions that would get shadowed...
                 it.remove();
-            }else if(p.start <= start){           // ...while keeping them ordered ascendingly based on `start`
+            }else if(p.start <= start){           // ...while keeping them ordered ascendingly based on `start`.
                 insert = i + 1;
             }
         }

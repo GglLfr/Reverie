@@ -57,7 +57,7 @@ float radiusIn(Tile tile, float t, float persist){
     return clamp((length(tile.center) - r) / persist, 0., 1.);
 }
 
-// ported from https://gist.github.com/983/e170a24ae8eba2cd174f
+// Ported from https://gist.github.com/983/e170a24ae8eba2cd174f.
 vec3 hsvTorgb(vec3 hsv){
     vec4 K = vec4(1., 2./3., 1./3., 3.);
     vec3 p = abs(fract(hsv.xxx + K.xyz) * 6. - K.www);
@@ -80,7 +80,7 @@ const vec3 gray[5] = vec3[](
     vec3(0.125, 0.094, 0.239)
 );
 
-// returns a smoothened float(tile.quadDst >= cmp)
+// Returns a smoothened `float(tile.quadDst >= cmp)`.
 float smoothCmp(Tile tile, vec2 worldPos, float cmp){
     vec2 dx = dFdx(worldPos);
     vec2 dy = dFdy(worldPos);

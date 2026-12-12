@@ -14,7 +14,6 @@ import reverie.util.*;
 
 import static arc.Core.*;
 import static mindustry.Vars.*;
-import static reverie.Reverie.*;
 
 @SuppressWarnings("unchecked")
 public class MultilevelPlanet extends BasePlanet{
@@ -71,7 +70,7 @@ public class MultilevelPlanet extends BasePlanet{
                                     }
                                 })).maxHeight(Float.POSITIVE_INFINITY);
 
-                                Log.debug("@ Attached spec selection to UI dialog!", logTag);
+                                Log.debug("[Reverie] Attached spec selection to UI dialog!");
                                 return;
                             }
                         }
@@ -89,7 +88,7 @@ public class MultilevelPlanet extends BasePlanet{
             Timers.mark();
             meshes = Iterables.parallelMap(new GenericMesh[specs.length], specs, 1, MultilevelSpec::createMesh);
 
-            Log.debug("@ Took @ms to generate planet mesh for @.", logTag, Timers.elapsed(), localizedName);
+            Log.debug("[Reverie] Took @ms to generate planet mesh for @.", Timers.elapsed(), localizedName);
         }
 
         @Override

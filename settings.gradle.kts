@@ -14,3 +14,5 @@ pluginManagement{
         id("com.github.GglLfr.MindustryClient") version(clientVersion)
     }
 }
+
+include(":compiler-plugin")

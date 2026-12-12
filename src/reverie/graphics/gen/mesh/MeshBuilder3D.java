@@ -9,7 +9,6 @@ import mindustry.graphics.g3d.PlanetGrid.*;
 import mindustry.maps.generators.*;
 import reverie.util.*;
 
-import static reverie.Reverie.*;
 import static reverie.util.Temporaries.*;
 
 public final class MeshBuilder3D{
@@ -147,7 +146,7 @@ public final class MeshBuilder3D{
 
         floatArrayPool.free(heights);
         boolArrayPool.free(skips);
-        Log.debug("@ Took @ms to build dual hex mesh.", logTag, Timers.elapsed());
+        Log.debug("[Reverie] Took @ms to build dual hex mesh.", Timers.elapsed());
 
         return builder.build();
     }

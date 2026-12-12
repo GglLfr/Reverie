@@ -82,7 +82,7 @@ public final class Draw2d{
         });
     }
 
-    // copied from SpriteBatch#constructVertices
+    // Copied from `SpriteBatch#constructVertices`.
     public static void vertices(float[] vertices, int idx, TextureRegion region, float x, float y, float originX, float originY, float width, float height, float rotation){
         float u = region.u;
         float v = region.v2;
@@ -93,7 +93,7 @@ public final class Draw2d{
         float mixColor = Draw.getMixColorPacked();
 
         if(!Mathf.zero(rotation)){
-            // bottom left and top right corner points relative to origin
+            // Bottom left and top right corner points relative to origin.
             float worldOriginX = x + originX;
             float worldOriginY = y + originY;
             float fx = -originX;
@@ -101,7 +101,6 @@ public final class Draw2d{
             float fx2 = width - originX;
             float fy2 = height - originY;
 
-            // rotate
             float cos = Mathf.cosDeg(rotation);
             float sin = Mathf.sinDeg(rotation);
 
@@ -200,7 +199,9 @@ public final class Draw2d{
         FloatSeq seqA = floatArrayPool.obtain(), seqB = floatArrayPool.obtain(), seqC = floatArrayPool.obtain(), seqD = floatArrayPool.obtain();
         Color c1 = colorPool.obtain();
         try{
-            // TODO: optimize all of these, if possible
+            // TODO: Optimize all of these, if possible.
+            //       Multithreading via `Tasks.scope()` could be an option, but ideally I'd like to minimize allocation
+            //       and copies in the convex hull splitting algorithm itself first.
             for(var strip : iridescentStrips){
                 seqA.addAll(vertices, offset, length);
 
@@ -222,9 +223,9 @@ public final class Draw2d{
 
                 FloatSeq tmp;
                 for(int y = minSliceY; y <= maxSliceY; y++){
-                    // seqA: polygon to be cut horizontally
-                    // -> seqB: bottom polygon
-                    // -> seqD: top polygon, for cascading into seqA
+                    // seqA: Polygon to be cut horizontally.
+                    // -> seqB: Bottom polygon.
+                    // -> seqD: Top polygon, for cascading into seqA.
                     if(y == maxSliceY){
                         tmp = seqB;
                         seqB = seqA;
@@ -234,9 +235,9 @@ public final class Draw2d{
 
                     seqA.clear();
                     for(int x = minSliceX; x <= maxSliceX; x++){
-                        // seqB: bottom polygon
-                        // -> seqA: left polygon
-                        // -> seqC: right polygon, for cascading into seqB
+                        // seqB: Bottom polygon.
+                        // -> seqA: Left polygon.
+                        // -> seqC: Right polygon, for cascading into seqB.
                         if(x == maxSliceX){
                             tmp = seqA;
                             seqA = seqB;
@@ -295,8 +296,8 @@ public final class Draw2d{
         if(length % VERTEX_SIZE != 0)
             throw new IllegalArgumentException("length must be a multiple of SpriteBatch.VERTEX_SIZE (6)");
 
-        // short-circuit for a common case where the vertices already describe a quad
-        // no need to pool another float array in that case
+        // Short-circuit for a common case where the vertices already describe a quad.
+        // No need to pool another float array in that case.
         if(length == 4 * VERTEX_SIZE){
             Draw.vert(texture, vertices, offset, 4 * VERTEX_SIZE);
             return;

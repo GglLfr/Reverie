@@ -12,12 +12,9 @@ import reverie.graphics.g2d.*;
 import reverie.util.*;
 import reverie.util.debug.*;
 
-import static arc.Core.*;
 import static mindustry.Vars.*;
 
 public class Reverie extends Mod{
-    public static final String logTag = "[Reverie]";
-
     protected static LoadedMod mod;
 
     public Reverie(){
@@ -26,7 +23,7 @@ public class Reverie extends Mod{
             Debugs.init();
         }
 
-        Events.on(FileTreeInitEvent.class, e -> app.post(() -> {
+        Events.on(FileTreeInitEvent.class, e -> Tasks.postOrNow(() -> {
             mod = mods.getMod(Reverie.class);
             if(isModEnabled()){
                 RShaders.load();

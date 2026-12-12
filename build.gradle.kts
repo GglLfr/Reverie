@@ -138,6 +138,10 @@ allprojects{
     }
 }
 
+project(":compiler-plugin"){
+    sourceSets["main"].resources.setSrcDirs(listOf(layout.projectDirectory.dir("assets")))
+}
+
 project(":"){
     apply(plugin = "com.github.GglLfr.EntityAnno")
     apply(plugin = "com.github.GglLfr.MindustryClient")
@@ -153,6 +157,8 @@ project(":"){
         // Use the entity generation annotation processor.
         compileOnly("com.github.GglLfr.EntityAnno:entity:$entVersion")
         annotationProcessor("com.github.GglLfr.EntityAnno:entity:$entVersion")
+        compileOnly(project(":compiler-plugin"))
+        annotationProcessor(project(":compiler-plugin"))
 
         compileOnly("Anuken:$mindustry:$mindustryVersion")
     }

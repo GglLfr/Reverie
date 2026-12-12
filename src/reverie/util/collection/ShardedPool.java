@@ -1,6 +1,7 @@
 package reverie.util.collection;
 
 import arc.struct.*;
+import arc.util.*;
 import arc.util.pooling.*;
 
 import java.util.*;
@@ -36,7 +37,7 @@ public abstract class ShardedPool<T> extends Pool<T>{
         if(initialCapacity > localMaxCapacity || initialCapacity > globalMaxCapacity)
             throw new IllegalArgumentException("Initial capacity must not be larger than max capacity");
 
-        this.localStacks = ThreadLocal.withInitial(() -> new Seq<>(initialCapacity));
+        this.localStacks = Threads.local(() -> new Seq<>(initialCapacity));
         this.localMaxCapacity = localMaxCapacity;
         this.globalArray = (T[])new Object[initialCapacity];
         this.globalMaxCapacity = globalMaxCapacity;
@@ -58,7 +59,7 @@ public abstract class ShardedPool<T> extends Pool<T>{
     protected T obtainGlobal(){
         int length = getOpaque(globalLength) & mask;
         while(true){
-            if(length == 0) return null; // don't bother busy-waiting, just allocate a new one immediately
+            if(length == 0) return null; // Don't bother busy-waiting, just allocate a new one immediately.
 
             int newLength = length - 1, actualLength;
             if((actualLength = compareExchangeAcquire(globalLength, length, newLength | lockFlag)) != length){
@@ -93,7 +94,7 @@ public abstract class ShardedPool<T> extends Pool<T>{
     protected void freeGlobal(T object){
         int length = getOpaque(globalLength) & mask;
         while(true){
-            if(length == globalMaxCapacity) return; // don't bother busy-waiting, there are a lot more objects in here
+            if(length == globalMaxCapacity) return; // Don't bother busy-waiting, there are a lot more objects in here.
 
             int newLength = length + 1, actualLength;
             if((actualLength = compareExchangeAcquire(globalLength, length, newLength | lockFlag)) != length){
@@ -124,7 +125,7 @@ public abstract class ShardedPool<T> extends Pool<T>{
         }
     }
 
-    // these deliberately don't modify the global stack
+    // These deliberately don't modify the global stack.
     @Override
     public void clear(){
         localStacks.get().clear();
@@ -132,7 +133,7 @@ public abstract class ShardedPool<T> extends Pool<T>{
 
     @Override
     public int getFree(){
-        return localStacks.get().size;
+        return localStacks.get().size + getOpaque(globalLength) & mask;
     }
 
     private static int grow(int current, int max){
