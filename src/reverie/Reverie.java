@@ -18,6 +18,8 @@ public class Reverie extends Mod{
     protected static LoadedMod mod;
 
     public Reverie(){
+        if(OS.isAndroid) throw new UnsupportedOperationException("Reverie is not supported yet on Android");
+
         Tasks.initMainThread();
         if(OS.hasEnvFlag("REVERIE_DEBUG")){
             Debugs.init();

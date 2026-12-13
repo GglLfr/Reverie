@@ -40,15 +40,15 @@ public class WorldScope{
 
     public <T> T capture(Prov<T> run) throws ScopeOverflowException{
         if(depth == maxDepth) throw new ScopeOverflowException();
-
         ++depth;
-        for(int i = 0, len = adapters.length; i < len; i++) adapters[i].begin();
 
+        int i = 0;
         try{
+            for(int len = adapters.length; i < len; i++) adapters[i].begin();
             return run.get();
         }finally{
             --depth;
-            for(int i = adapters.length - 1; i >= 0; i--) adapters[i].end();
+            for(--i; i >= 0; i--) adapters[i].end();
         }
     }
 

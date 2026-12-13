@@ -2,6 +2,7 @@ package reverie.world.scope.adapters;
 
 import mindustry.*;
 import mindustry.ai.*;
+import mindustry.async.*;
 import mindustry.core.*;
 import mindustry.entities.*;
 import mindustry.game.*;
@@ -11,7 +12,9 @@ import reverie.world.scope.*;
 public class VarsAdapter implements Adapter{
     private GameState state = new GameState();
     private EntityCollisions collisions = new EntityCollisions();
-    // TODO: `asyncCore` needs special handling.
+    private AsyncCore asyncCore; // NOTE: `AsyncCore`'s constructor sets `Vars.unitPhysics` and `Vars.avoidance`
+    private AvoidanceProcess avoidance;
+    private PhysicsProcess unitPhysics;
 
     private World world = new World();
     private WaveSpawner spawner = new WaveSpawner();
@@ -24,12 +27,23 @@ public class VarsAdapter implements Adapter{
 
     public VarsAdapter(){
         if(!Vars.headless) renderer = Tasks.blockingPostOrNow(Renderer::new);
+
+        var _avoidance = Vars.avoidance;
+        var _unitPhysics = Vars.unitPhysics;
+        asyncCore = new AsyncCore(); // TODO: Clone custom async processes on a best-effort basis.
+        avoidance = Vars.avoidance;
+        unitPhysics = Vars.unitPhysics;
+        Vars.avoidance = _avoidance;
+        Vars.unitPhysics = _unitPhysics;
     }
 
     private void swap(){
         // @formatter:off
         var _state = Vars.state; Vars.state = state; state = _state;
         var _collisions = Vars.collisions; Vars.collisions = collisions; collisions = _collisions;
+        var _asyncCore = Vars.asyncCore; Vars.asyncCore = asyncCore; asyncCore = _asyncCore;
+        var _avoidance = Vars.avoidance; Vars.avoidance = avoidance; avoidance = _avoidance;
+        var _unitPhysics = Vars.unitPhysics; Vars.unitPhysics = unitPhysics; unitPhysics = _unitPhysics;
 
         var _world = Vars.world; Vars.world = world; world = _world;
         var _spawner = Vars.spawner; Vars.spawner = spawner; spawner = _spawner;
