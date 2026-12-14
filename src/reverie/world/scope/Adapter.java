@@ -1,6 +1,8 @@
 package reverie.world.scope;
 
-public interface Adapter{
+import arc.util.*;
+
+public interface Adapter extends Disposable{
     void begin();
 
     void end();

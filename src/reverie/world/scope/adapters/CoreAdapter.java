@@ -10,11 +10,11 @@ import static mindustry.Vars.*;
 
 public class CoreAdapter implements Adapter{
     private Camera camera = new Camera();
-    private Batch batch;
+    private Batch batch; // TODO: Duplicating SpriteBatches per world seems really excessive...
     // TODO: What to do with `Core.settings`?
 
     public CoreAdapter(){
-        if(!headless) batch = Tasks.blockingPostOrNow(SpriteBatch::new);
+        if(!headless) batch = Tasks.onMainWith(SpriteBatch::new);
     }
 
     private void swap(){
@@ -33,5 +33,10 @@ public class CoreAdapter implements Adapter{
     @Override
     public void end(){
         swap();
+    }
+
+    @Override
+    public void dispose(){
+        batch.dispose();
     }
 }

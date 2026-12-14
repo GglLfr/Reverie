@@ -119,20 +119,78 @@ public abstract class ShardedPool<T> extends Pool<T>{
 
     @Override
     public void freeAll(Seq<T> objects){
-        var items = objects.items;
-        for(int i = 0, len = objects.size; i < len; i++){
-            free(items[i]);
+        int taken = freeAllLocal(objects.items, 0, objects.size);
+        if(taken < objects.size) freeAllGlobal(objects.items, taken, objects.size - taken);
+    }
+
+    protected int freeAllLocal(T[] items, int offset, int count){
+        var stack = localStacks.get();
+        int take = Math.min(count, localMaxCapacity - stack.size);
+        if(take == 0) return 0;
+
+        if(stack.size + take > stack.items.length)
+            stack.items = Arrays.copyOf(stack.items, Math.max(stack.size + take, grow(stack.items.length, localMaxCapacity)));
+        for(int i = offset, end = offset + take; i < end; i++){
+            var object = items[i];
+            reset(object);
+            stack.items[stack.size++] = object;
+        }
+
+        return take;
+    }
+
+    protected void freeAllGlobal(T[] items, int offset, int count){
+        for(int i = offset, end = offset + count; i < end; i++) reset(items[i]);
+
+        int length = getOpaque(globalLength) & mask;
+        while(true){
+            if(length == globalMaxCapacity) return; // Don't bother busy-waiting, there are a lot more objects in here.
+
+            int newLength = Math.min(length + count, globalMaxCapacity), actualLength;
+            if((actualLength = compareExchangeAcquire(globalLength, length, newLength | lockFlag)) != length){
+                length = actualLength & mask;
+                continue;
+            }
+
+            int committedLength = length;
+            try{
+                if(globalArray.length <= length)
+                    globalArray = Arrays.copyOf(globalArray, grow(globalArray.length, globalMaxCapacity));
+
+                System.arraycopy(items, offset, globalArray, length, newLength - length);
+                committedLength = newLength;
+            }finally{
+                setRelease(globalLength, committedLength);
+            }
+
+            return;
         }
     }
 
-    // These deliberately don't modify the global stack.
     @Override
     public void clear(){
         localStacks.get().clear();
+
+        int length = getOpaque(globalLength) & mask;
+        while(true){
+            if(length == 0) continue;
+
+            int actualLength;
+            if((actualLength = compareExchangeAcquire(globalLength, length, lockFlag)) != length){
+                length = actualLength & mask;
+                continue;
+            }
+
+            Arrays.fill(globalArray, 0, length, null);
+
+            setRelease(globalLength, 0);
+            break;
+        }
     }
 
     @Override
     public int getFree(){
+        // Yes, not really accurate, but who in their right mind would care about the amount of free objects?
         return localStacks.get().size + getOpaque(globalLength) & mask;
     }
 

@@ -31,7 +31,7 @@ public class BasePlanet extends Planet{
     public void load(){
         super.load();
         if(!headless && buffer == null){
-            Tasks.postOrNow(() -> {
+            Tasks.onMain(() -> {
                 buffer = new RFrameBuffer(2, 2, true);
                 buffer.getTexture().setFilter(TextureFilter.nearest);
             });

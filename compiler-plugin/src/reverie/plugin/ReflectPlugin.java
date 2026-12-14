@@ -3,6 +3,7 @@ package reverie.plugin;
 import com.sun.source.util.*;
 import com.sun.tools.javac.api.*;
 import com.sun.tools.javac.code.Symbol.*;
+import com.sun.tools.javac.code.Type.*;
 import com.sun.tools.javac.comp.*;
 import com.sun.tools.javac.model.*;
 import com.sun.tools.javac.tree.JCTree.*;
@@ -59,18 +60,23 @@ public class ReflectPlugin implements Plugin, TaskListener{
 
                     if(tree.meth instanceof JCFieldAccess select){
                         var recv = select.selected.type;
-                        if(types.isSameType(types.erasure(staticRefField.type), types.erasure(recv))){
+                        if(types.isSubtype(recv, types.erasure(refField.type))){
                             var path = trees.getPath(e.getCompilationUnit(), tree);
                             var scope = trees.getScope(path);
                             var env = scope.getEnv();
 
                             var typeArgs = recv.getTypeArguments();
                             if(typeArgs.length() != 2){
-                                trees.printMessage(Kind.ERROR, "`StaticRefField` must be parameterized", tree, e.getCompilationUnit());
+                                trees.printMessage(Kind.ERROR, "Reflection fields must be parameterized", tree, e.getCompilationUnit());
                                 return;
                             }
 
                             var f = typeArgs.get(1);
+                            if(f instanceof TypeVar){
+                                trees.printMessage(Kind.ERROR, "Reflection fields cannot be used in a generic context", tree, e.getCompilationUnit());
+                                return;
+                            }
+
                             if(select.name.contentEquals("get")){
                                 result = maker.at(tree.pos).TypeCast(
                                     maker.Type(f),

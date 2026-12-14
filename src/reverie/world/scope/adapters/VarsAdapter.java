@@ -24,9 +24,10 @@ public class VarsAdapter implements Adapter{
     private FogControl fogControl = new FogControl();
 
     private Renderer renderer;
+    // TODO: `Vars.ui` and other stuff should probably be mocked.
 
     public VarsAdapter(){
-        if(!Vars.headless) renderer = Tasks.blockingPostOrNow(Renderer::new);
+        if(!Vars.headless) renderer = Tasks.onMainWith(Renderer::new);
 
         var _avoidance = Vars.avoidance;
         var _unitPhysics = Vars.unitPhysics;
@@ -66,5 +67,10 @@ public class VarsAdapter implements Adapter{
     @Override
     public void end(){
         swap();
+    }
+
+    @Override
+    public void dispose(){
+        renderer.dispose();
     }
 }

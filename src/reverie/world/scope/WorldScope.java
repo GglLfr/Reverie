@@ -1,9 +1,10 @@
 package reverie.world.scope;
 
 import arc.func.*;
+import arc.util.*;
 import reverie.world.scope.adapters.*;
 
-public class WorldScope{
+public class WorldScope implements Disposable{
     public static final int maxDepth = 16;
     private static final @SuppressWarnings("unchecked") Prov<Adapter>[] adapterProviders = new Prov[]{
         // NOTE: Never rearrange this. Some state creations strictly requires static global variables as well.
@@ -11,8 +12,9 @@ public class WorldScope{
         () -> new CoreAdapter(),
         () -> new EventsAdapter(),
         () -> new TimeAdapter(),
-        () -> new GroupsAdapter(),
         () -> new VarsAdapter(),
+        () -> new GroupsAdapter(),
+        // TODO: Sound/audio capturing as well.
     };
 
     private int depth = 0;
@@ -26,6 +28,8 @@ public class WorldScope{
                 adapter.begin();
                 adapters[i] = adapter;
             }
+
+            Scoped.trigger();
         }finally{
             for(--i; i >= 0; i--) adapters[i].end();
         }
@@ -50,6 +54,17 @@ public class WorldScope{
             --depth;
             for(--i; i >= 0; i--) adapters[i].end();
         }
+    }
+
+    @Override
+    public void dispose(){
+        try{
+            capture(() -> {
+                for(int i = adapters.length - 1; i >= 0; i--) adapters[i].dispose();
+            });
+        }catch(ScopeOverflowException ignored){}
+        // TODO: *Really* shouldn't ignore this, but this edge case wouldn't happen in prod. Hopefully.
+        //       This whole getup leaks memory anyway, thanks to Vanilla's lack of respect to `dispose()`.
     }
 
     public static class ScopeOverflowException extends Exception{}

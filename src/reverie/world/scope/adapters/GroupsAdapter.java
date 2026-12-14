@@ -22,6 +22,8 @@ public class GroupsAdapter implements Adapter{
     private EntityGroup<Drawc> draw = new EntityGroup<>(Drawc.class, false, false);
     private EntityGroup<WeatherState> weather = new EntityGroup<>(WeatherState.class, false, false);
     private EntityGroup<PowerGraphUpdaterc> powerGraph = new EntityGroup<>(PowerGraphUpdaterc.class, false, false);
+
+    private boolean isClearing = false;
     private Seq<Poolable> freeQueue = new Seq<>();
 
     private void swap(){
@@ -36,6 +38,8 @@ public class GroupsAdapter implements Adapter{
         var _draw = Groups.draw; Groups.draw = draw; draw = _draw;
         var _weather = Groups.weather; Groups.weather = weather; weather = _weather;
         var _powerGraph = Groups.powerGraph; Groups.powerGraph = powerGraph; powerGraph = _powerGraph;
+
+        var _isClearing = Groups.isClearing; Groups.isClearing = isClearing; isClearing = _isClearing;
         var _freeQueue = Groups_freeQueue.get(); Groups_freeQueue.set(freeQueue); freeQueue = _freeQueue;
         // @formatter:on
     }
@@ -50,4 +54,6 @@ public class GroupsAdapter implements Adapter{
         swap();
     }
 
+    @Override
+    public void dispose(){}
 }

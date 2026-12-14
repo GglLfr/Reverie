@@ -50,16 +50,43 @@ public final class Tasks{
         pool.free(pool.obtain());
     }
 
-    public static void postOrNow(Runnable run){
+    public static void onMain(Runnable run){
         if(Thread.currentThread() == mainThread){
             run.run();
-        }else{
-            app.post(run);
+            return;
         }
+
+        class Latch extends CountDownLatch{
+            Throwable ex;
+
+            Latch(){
+                super(1);
+            }
+        }
+
+        var latch = new Latch();
+        app.post(() -> {
+            try{
+                run.run();
+            }catch(Throwable ex){
+                latch.ex = ex;
+            }finally{
+                latch.countDown();
+            }
+        });
+
+        try{
+            latch.await();
+        }catch(InterruptedException e){
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        }
+
+        if(latch.ex != null) rethrowAsRuntime(latch.ex);
     }
 
     @SuppressWarnings("unchecked")
-    public static <T> T blockingPostOrNow(Prov<T> prov){
+    public static <T> T onMainWith(Prov<T> prov){
         if(Thread.currentThread() == mainThread) return prov.get();
 
         record ThrowableWrapper(Throwable ex){
@@ -95,6 +122,8 @@ public final class Tasks{
         return (T)latch.value;
     }
 
+    // TODO: Deadlocks can happen if `scope()` is called in the main thread *and* one of the tasks call `onMain()`.
+    //       Not that it would happen in prod, but it is still a possible edge case that I might need to look into.
     public static void scope(Cons<Cons<Runnable>> scope){
         class ScopeTask extends CountedCompleter<Void>{
             final Runnable[] tasks;

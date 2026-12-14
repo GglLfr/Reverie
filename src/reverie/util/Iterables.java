@@ -2,11 +2,17 @@ package reverie.util;
 
 import arc.func.*;
 
+import java.lang.reflect.*;
 import java.util.*;
 
 public final class Iterables{
     private Iterables(){
         throw new AssertionError();
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <T> T[] newArray(Class<? super T> type, int length){
+        return (T[])(type == Object.class ? new Object[length] : Array.newInstance(type, length));
     }
 
     public static <S, T> T[] map(T[] dst, S[] src, Func<S, T> mapper){

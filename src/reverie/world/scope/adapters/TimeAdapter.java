@@ -11,6 +11,7 @@ public class TimeAdapter implements Adapter{
     private static final StaticRefField<Time, Seq<DelayRun>> Time_removal = new StaticRefField<>(Time.class, "removal");
     private static final StaticRefField<Time, LongSeq> Time_marks = new StaticRefField<>(Time.class, "marks");
 
+    // TODO: Need to override `Timer` as well.
     private Seq<DelayRun> runs = new Seq<>();
     private Seq<DelayRun> removal = new Seq<>();
     private LongSeq marks = new LongSeq();
@@ -34,4 +35,7 @@ public class TimeAdapter implements Adapter{
     public void end(){
         swap();
     }
+
+    @Override
+    public void dispose(){}
 }

@@ -11,6 +11,7 @@ import reverie.graphics.*;
 import reverie.graphics.g2d.*;
 import reverie.util.*;
 import reverie.util.debug.*;
+import reverie.world.scope.*;
 
 import static mindustry.Vars.*;
 
@@ -25,12 +26,14 @@ public class Reverie extends Mod{
             Debugs.init();
         }
 
-        Events.on(FileTreeInitEvent.class, e -> Tasks.postOrNow(() -> {
+        Events.on(FileTreeInitEvent.class, e -> Tasks.onMain(() -> {
             mod = mods.getMod(Reverie.class);
-            if(isModEnabled()){
-                RShaders.load();
-                Draw2d.init();
-            }
+            if(!isModEnabled()) return;
+
+            RShaders.load();
+            Draw2d.init();
+
+            Scoped.trigger();
         }));
     }
 

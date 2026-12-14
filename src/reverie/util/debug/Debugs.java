@@ -51,7 +51,7 @@ public final class Debugs{
             throw new RuntimeException(e);
         }
 
-        Tasks.postOrNow(() -> {
+        Tasks.onMain(() -> {
             var scripts = mods.getScripts();
             var scope = (ImporterTopLevel)scripts.scope;
 
