@@ -1,29 +1,26 @@
 package reverie.world.scope;
 
 import arc.func.*;
-import mindustry.core.*;
 import reverie.util.*;
 import reverie.util.collection.*;
 
 import java.util.*;
 
-import static mindustry.Vars.*;
-
 @SuppressWarnings("unchecked")
-public final class Scoped{
-    private static Cons<GameState>[] onScoped = new Cons[0];
+public final class WorldScoped{
+    private static Cons<WorldScope>[] onScoped = new Cons[0];
 
-    private Scoped(){
+    private WorldScoped(){
         throw new AssertionError();
     }
 
     public static void trigger(){
         Tasks.onMain(() -> {
-            for(var cons : onScoped) cons.get(state);
+            for(var cons : onScoped) cons.get(WorldScope.current);
         });
     }
 
-    public static void scoped(Cons<GameState> cons){
+    public static void scoped(Cons<WorldScope> cons){
         Tasks.onMain(() -> {
             var extended = Arrays.copyOf(onScoped, onScoped.length + 1);
             extended[onScoped.length] = cons;
@@ -31,7 +28,7 @@ public final class Scoped{
         });
     }
 
-    public static <T> void scoped(WeakRefMap<GameState, T> map, Prov<T> prov){
+    public static <T> void scoped(WeakRefMap<WorldScope, T> map, Prov<T> prov){
         scoped(state -> map.put(state, prov.get()));
     }
 }

@@ -10,32 +10,48 @@ import reverie.util.*;
 import reverie.world.scope.*;
 
 public class VarsAdapter implements Adapter{
-    private GameState state = new GameState();
-    private EntityCollisions collisions = new EntityCollisions();
+    private GameState state;
+    private EntityCollisions collisions;
     private AsyncCore asyncCore; // NOTE: `AsyncCore`'s constructor sets `Vars.unitPhysics` and `Vars.avoidance`
     private AvoidanceProcess avoidance;
     private PhysicsProcess unitPhysics;
 
-    private World world = new World();
-    private WaveSpawner spawner = new WaveSpawner();
-    private BlockIndexer indexer = new BlockIndexer();
-    private Pathfinder pathfinder = new Pathfinder();
-    private ControlPathfinder controlPath = new ControlPathfinder();
-    private FogControl fogControl = new FogControl();
+    private World world;
+    private WaveSpawner spawner;
+    private BlockIndexer indexer;
+    private Pathfinder pathfinder;
+    private ControlPathfinder controlPath;
+    private FogControl fogControl;
 
     private Renderer renderer;
     // TODO: `Vars.ui` and other stuff should probably be mocked.
+    // TODO: `Vars.player` should probably be null, or set to a mock player that does nothing.
 
-    public VarsAdapter(){
-        if(!Vars.headless) renderer = Tasks.onMainWith(Renderer::new);
+    public VarsAdapter(boolean current){
+        state = current ? Vars.state : new GameState();
+        collisions = current ? Vars.collisions : new EntityCollisions();
+        if(current){
+            asyncCore = Vars.asyncCore;
+            avoidance = Vars.avoidance;
+            unitPhysics = Vars.unitPhysics;
+        }else{
+            var _avoidance = Vars.avoidance;
+            var _unitPhysics = Vars.unitPhysics;
+            asyncCore = new AsyncCore(); // TODO: Clone custom async processes on a best-effort basis.
+            avoidance = Vars.avoidance;
+            unitPhysics = Vars.unitPhysics;
+            Vars.avoidance = _avoidance;
+            Vars.unitPhysics = _unitPhysics;
+        }
 
-        var _avoidance = Vars.avoidance;
-        var _unitPhysics = Vars.unitPhysics;
-        asyncCore = new AsyncCore(); // TODO: Clone custom async processes on a best-effort basis.
-        avoidance = Vars.avoidance;
-        unitPhysics = Vars.unitPhysics;
-        Vars.avoidance = _avoidance;
-        Vars.unitPhysics = _unitPhysics;
+        world = current ? Vars.world : new World();
+        spawner = current ? Vars.spawner : new WaveSpawner();
+        indexer = current ? Vars.indexer : new BlockIndexer();
+        pathfinder = current ? Vars.pathfinder : new Pathfinder();
+        controlPath = current ? Vars.controlPath : new ControlPathfinder();
+        fogControl = current ? Vars.fogControl : new FogControl();
+
+        renderer = current ? Vars.renderer : !Vars.headless ? Tasks.onMainWith(Renderer::new) : null;
     }
 
     private void swap(){
@@ -71,6 +87,7 @@ public class VarsAdapter implements Adapter{
 
     @Override
     public void dispose(){
-        renderer.dispose();
+        // TODO: Cleanup after Anuke since he didn't make sure to dispose *everything*.
+        Vars.renderer.dispose();
     }
 }

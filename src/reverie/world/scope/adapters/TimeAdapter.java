@@ -12,9 +12,15 @@ public class TimeAdapter implements Adapter{
     private static final StaticRefField<Time, LongSeq> Time_marks = new StaticRefField<>(Time.class, "marks");
 
     // TODO: Need to override `Timer` as well.
-    private Seq<DelayRun> runs = new Seq<>();
-    private Seq<DelayRun> removal = new Seq<>();
-    private LongSeq marks = new LongSeq();
+    private Seq<DelayRun> runs;
+    private Seq<DelayRun> removal;
+    private LongSeq marks;
+
+    public TimeAdapter(boolean current){
+        runs = current ? Time_runs.get() : new Seq<>();
+        removal = current ? Time_removal.get() : new Seq<>();
+        marks = current ? Time_marks.get() : new LongSeq();
+    }
 
     private void swap(){
         // @formatter:off

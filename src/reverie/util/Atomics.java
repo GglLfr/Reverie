@@ -29,19 +29,15 @@ public final class Atomics{
     }
 
     public static void setRelease(AtomicInteger integer, int value){
-        if(hasMemoryOrder){
-            WithMemoryOrder.setRelease(integer, value);
-        }else{
-            integer.lazySet(value);
-        }
+        integer.lazySet(value);
     }
 
     public static <T> void setRelease(AtomicReference<T> ref, T value){
-        if(hasMemoryOrder){
-            WithMemoryOrder.setRelease(ref, value);
-        }else{
-            ref.lazySet(value);
-        }
+        ref.lazySet(value);
+    }
+
+    public static void setRelease(AtomicBoolean bool, boolean value){
+        bool.lazySet(value);
     }
 
     public static int compareExchangeAcquire(AtomicInteger integer, int expected, int next){
@@ -57,6 +53,19 @@ public final class Atomics{
         }
     }
 
+    public static boolean compareExchangeAcquire(AtomicBoolean bool, boolean expected, boolean next){
+        if(hasMemoryOrder){
+            return WithMemoryOrder.compareExchangeAcquire(bool, expected, next);
+        }else{
+            boolean witness = bool.get();
+            while(witness == expected){
+                if(bool.compareAndSet(witness, next)) return witness;
+                witness = bool.get();
+            }
+            return witness;
+        }
+    }
+
     private static class WithMemoryOrder{
         private static int getOpaque(AtomicInteger integer){
             return integer.getOpaque();
@@ -66,16 +75,12 @@ public final class Atomics{
             return ref.getAcquire();
         }
 
-        private static void setRelease(AtomicInteger integer, int value){
-            integer.setRelease(value);
-        }
-
-        private static <T> void setRelease(AtomicReference<T> ref, T value){
-            ref.setRelease(value);
-        }
-
         private static int compareExchangeAcquire(AtomicInteger integer, int expected, int next){
             return integer.compareAndExchangeAcquire(expected, next);
+        }
+
+        private static boolean compareExchangeAcquire(AtomicBoolean bool, boolean expected, boolean next){
+            return bool.compareAndExchangeAcquire(expected, next);
         }
     }
 }

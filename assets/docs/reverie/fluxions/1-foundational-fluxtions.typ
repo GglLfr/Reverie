@@ -140,7 +140,7 @@ As one last brief demonstration before moving on, the #rune-spoken(8) immediate 
 ))
 
 #pagebreak()
-= Emergence of strings as a way to express ourselves
+= Emergence of strings as a manner of expressions
 
 As shown in #ref(<tab:glyphs-of-group-orders>), there are six different group orders represented within a glyph, each with its own size class. The maximum representable quantity in a runic glyph is, therefore, a figure that corresponds to a glyph with all group orders available: 63, or _#rune-spoken(63)_ in spoken terms, which has all group orders #rune-bit(0) #rune-bit(1) #rune-bit(2) #rune-bit(3) #rune-bit(4) #rune-bit(5).
 
@@ -252,6 +252,6 @@ For the sake of completeness, let us resolve "_#rune-spoken(3)_, joined by _#run
 Thus, the expression "_#rune-spoken(3)_, joined by _#rune-spoken(27)_, joined by _#rune-spoken(81)_, joined by _#rune-spoken(243)_," inscribed symbolically with the string 3+27+81+243, resolves to 354 which is customarily dubbed _#rune-spoken(354)_.
 
 #pagebreak()
-= The bonds with which we share
+= Binding these strings together
 
-So far, the accumulated characteristics of Fluxions have allowed us to _express_
+The principles of Fluxions that have been built so far have allowed us to _express_ some quantities and actions operated over them in a symbolic way. This has enabled the representation of some rudimentary---yet realistic all the same---scenarios that in one way or another depict quantitative reasoning and resolutions, within the domain of runic glyphs.

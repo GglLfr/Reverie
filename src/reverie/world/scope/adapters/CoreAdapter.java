@@ -9,12 +9,16 @@ import reverie.world.scope.*;
 import static mindustry.Vars.*;
 
 public class CoreAdapter implements Adapter{
-    private Camera camera = new Camera();
+    private Camera camera;
     private Batch batch; // TODO: Duplicating SpriteBatches per world seems really excessive...
-    // TODO: What to do with `Core.settings`?
+    // TODO: What to do with `Core.app`, `Core.settings`, etc.?
+    // TODO: Sound/audio capturing as well.
 
-    public CoreAdapter(){
-        if(!headless) batch = Tasks.onMainWith(SpriteBatch::new);
+    public CoreAdapter(boolean current){
+        if(!headless){
+            camera = current ? Core.camera : new Camera();
+            batch = current ? Core.batch : Tasks.onMainWith(SpriteBatch::new);
+        }
     }
 
     private void swap(){
@@ -37,6 +41,6 @@ public class CoreAdapter implements Adapter{
 
     @Override
     public void dispose(){
-        batch.dispose();
+        Core.batch.dispose();
     }
 }

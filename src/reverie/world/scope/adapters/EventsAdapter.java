@@ -12,7 +12,11 @@ public class EventsAdapter implements Adapter{
     //       Another solution would be to somehow track all the added events after `begin()`, and remove them in `end()`.
     private static final StaticRefField<Events, ObjectMap<Object, Seq<Cons<?>>>> Events_events = new StaticRefField<>(Events.class, "events");
 
-    private ObjectMap<Object, Seq<Cons<?>>> tmp = new ObjectMap<>(), events = new ObjectMap<>();
+    private ObjectMap<Object, Seq<Cons<?>>> tmp = new ObjectMap<>(), events;
+
+    public EventsAdapter(boolean current){
+        events = current ? Events_events.get() : new ObjectMap<>();
+    }
 
     private void swap(){
         // TODO: It would be even faster if I reflectively swap all the fields in both object maps.

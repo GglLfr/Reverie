@@ -51,38 +51,10 @@ public final class Tasks{
     }
 
     public static void onMain(Runnable run){
-        if(Thread.currentThread() == mainThread){
+        onMainWith(() -> {
             run.run();
-            return;
-        }
-
-        class Latch extends CountDownLatch{
-            Throwable ex;
-
-            Latch(){
-                super(1);
-            }
-        }
-
-        var latch = new Latch();
-        app.post(() -> {
-            try{
-                run.run();
-            }catch(Throwable ex){
-                latch.ex = ex;
-            }finally{
-                latch.countDown();
-            }
+            return null;
         });
-
-        try{
-            latch.await();
-        }catch(InterruptedException e){
-            Thread.currentThread().interrupt();
-            throw new RuntimeException(e);
-        }
-
-        if(latch.ex != null) rethrowAsRuntime(latch.ex);
     }
 
     @SuppressWarnings("unchecked")

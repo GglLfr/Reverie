@@ -3,12 +3,14 @@ package reverie;
 import arc.*;
 import arc.util.*;
 import mindustry.game.EventType.*;
+import mindustry.io.*;
 import mindustry.mod.*;
 import mindustry.mod.Mods.*;
 import reverie.content.*;
 import reverie.gen.*;
 import reverie.graphics.*;
 import reverie.graphics.g2d.*;
+import reverie.io.*;
 import reverie.util.*;
 import reverie.util.debug.*;
 import reverie.world.scope.*;
@@ -33,7 +35,8 @@ public class Reverie extends Mod{
             RShaders.load();
             Draw2d.init();
 
-            Scoped.trigger();
+            WorldScoped.trigger();
+            SaveVersion.addCustomChunk("reverie", new Chunks());
         }));
     }
 
