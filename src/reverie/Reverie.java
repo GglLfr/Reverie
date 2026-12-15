@@ -13,7 +13,6 @@ import reverie.graphics.g2d.*;
 import reverie.io.*;
 import reverie.util.*;
 import reverie.util.debug.*;
-import reverie.world.scope.*;
 
 import static mindustry.Vars.*;
 
@@ -35,7 +34,6 @@ public class Reverie extends Mod{
             RShaders.load();
             Draw2d.init();
 
-            WorldScoped.trigger();
             SaveVersion.addCustomChunk("reverie", new Chunks());
         }));
     }

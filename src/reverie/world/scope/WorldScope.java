@@ -4,136 +4,144 @@ import arc.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.game.EventType.*;
-import mindustry.io.*;
-import reverie.util.*;
-import reverie.world.scope.adapters.*;
+import reverie.world.scope.adapter.*;
 
-import java.io.*;
-
-import static mindustry.Vars.*;
-
-public class WorldScope implements Disposable{
-    public static WorldScope topLevel, current;
-    public static final IntMap<WorldScope> all; // TODO: Optimize into a sparse set-like data structure for O(1) access.
-    private static final AdapterCtor[] adapterProviders;
+public final class WorldScope implements Disposable{
+    static final IntMap<WorldScope> all = new IntMap<>();
+    static WorldScope topLevel, current;
 
     static{
-        all = new IntMap<>();
-        adapterProviders = new AdapterCtor[]{
-            // NOTE: Never rearrange this. Some state creations strictly requires static global variables as well.
-            //       Most common example is calling `Events.on()` on constructors.
-            CoreAdapter::new,
-            EventsAdapter::new,
-            TimeAdapter::new,
-            VarsAdapter::new,
-            GroupsAdapter::new
-        };
+        all.put(0, topLevel = current = new WorldScope());
+        topLevel.id = 0;
+        topLevel.initTopLevel();
 
-        topLevel = current = new WorldScope(0, true); // Initial top-level world from `Vars.init()`.
-        all.put(0, topLevel);
+        Events.on(ResetEvent.class, e -> { // TODO: Rebind event on top-level scope migration.
+            if(topLevel != current) throw new AssertionError("Top-level scope must be the current one");
 
-        // TODO: This won't work once `topLevel` porting is done, as the event listeners aren't carried over.
-        Events.on(ResetEvent.class, e -> {
             WorldScope retain = null;
             for(var scope : all.values()){
                 if(scope == topLevel){
-                    if(retain == null) retain = scope;
-                    else throw new IllegalStateException("Multiple `topLevel` world scopes");
-                }else{
-                    scope.dispose();
-                }
+                    if(retain != null) throw new AssertionError("Multiple top-level world scope");
+                    else retain = scope;
+                }else scope.dispose();
             }
 
-            if(retain == null) throw new IllegalStateException("No `topLevel` world scope");
+            if(retain == null) throw new AssertionError("No top-level world scope");
             all.clear();
             all.put(retain.id, retain);
         });
     }
 
-    public final int id;
+    int id;
+
+    // NOTE: Top-level scopes *never* have their `depth` set to 0, it must be at least 1.
+    //       Analogously, it is as if the game is within the context of the top-level scope's `with()`.
     private int depth;
-    private final Adapter[] adapters = new Adapter[adapterProviders.length];
+    private boolean disposed = true;
+    private final Adapter<?>[] adapters = new Adapter[]{
+        // NOTE: Never rearrange this, they are arranged by dependency order.
+        new EventsAdapter(),
+        new TimeAdapter(),
+    };
 
-    private WorldScope(int id, boolean current){
-        this.id = id;
-        if(current){
-            Iterables.map(adapters, adapterProviders, ctor -> ctor.get(false));
-            depth = 1;
-        }else{
-            int i = 0;
-            try{
-                for(int len = adapterProviders.length; i < len; i++){
-                    var adapter = adapterProviders[i].get(false);
-                    adapter.begin();
-                    adapters[i] = adapter;
-                }
+    void initTopLevel(){
+        for(var adapter : adapters) adapter.adaptCurrent();
+        depth = 1;
+        disposed = false;
+    }
 
-                WorldScoped.trigger();
-            }finally{
-                for(--i; i >= 0; i--) adapters[i].end();
+    void initDownstream(){
+        disposed = true;
+        int i = 0;
+        try{
+            for(; i < adapters.length; i++){
+                adapters[i].createNew();
+                adapters[i].begin();
+            }
+            disposed = false;
+        }finally{
+            for(i--; i >= 0; i--){
+                if(disposed) adapters[i].endAndDispose();
+                else adapters[i].end();
             }
         }
     }
 
-    public static WorldScope create(){
-        WorldScope scope;
-        all.put(all.size, scope = new WorldScope(all.size, false));
-        return scope;
+    /** @return Whether this world scope is top-level <b>and</b> not currently within the context of another scope. */
+    public boolean isTopIndependently(){
+        return this == topLevel && this == current && depth == 1;
     }
 
-    /** Must only be called within the top-level scope. Write the {@link #id} manually. */
-    public static void write(WorldScope scope, OutputStream stream) throws IOException{
-        try{
-            scope.capture(1, () -> SaveIO.write(stream, new SaveOptions()));
-        }catch(ScopeOverflowException e){
-            throw new IOException("`WorldScope#write()` called outside the top-level scope.", e);
+    public <E extends Throwable> boolean with(int maxDepth, WorldCapture<E> run) throws E{
+        maxDepth = Math.max(maxDepth, 1);
+
+        if(disposed) throw new IllegalStateException("World scope is disposed or has not been initialized");
+        if(depth >= maxDepth) return false;
+
+        if(this == current){
+            depth++;
+            try{
+                run.run();
+                return true;
+            }finally{
+                depth--;
+            }
         }
-    }
-
-    /** Must only be called within the top-level scope. Read the {@link #id} and put inside {@link #all} manually. */
-    public static WorldScope read(int id, InputStream stream) throws IOException{
-        var scope = new WorldScope(id, false);
-        try{
-            scope.capture(1, () -> SaveIO.load(stream, world.context));
-            return scope;
-        }catch(ScopeOverflowException e){
-            throw new IOException("`WorldScope#read()` called outside the top-level scope.", e);
-        }
-    }
-
-    public void capture(int maxDepth, Runnable run) throws ScopeOverflowException{
-        if(depth == maxDepth) throw new ScopeOverflowException();
-        ++depth;
 
         var prev = current;
-        int i = 0;
+        current = this;
+        depth++;
 
+        for(var adapter : adapters) adapter.begin();
         try{
-            current = this;
-            for(int len = adapters.length; i < len; i++) adapters[i].begin();
-
             run.run();
+            return true;
         }finally{
+            for(int i = adapters.length - 1; i >= 0; i--) adapters[i].end();
+            depth--;
             current = prev;
-            --depth;
-            for(--i; i >= 0; i--) adapters[i].end();
         }
     }
 
     @Override
     public void dispose(){
+        if(disposed) return;
+
+        if(!current.isTopIndependently())
+            throw new IllegalStateException("`dispose()` must only be called by top-level scope nonrecursively");
+        if(this == topLevel)
+            throw new IllegalStateException("Cannot `dispose()` the top-level scope");
+
+        disposed = true;
+
+        var prev = current;
+        current = this;
+        for(var adapter : adapters) adapter.begin();
+
         try{
-            capture(1, () -> {
-                for(int i = adapters.length - 1; i >= 0; i--) adapters[i].dispose();
-            });
-        }catch(ScopeOverflowException ignored){}
-        // TODO: *Really* shouldn't ignore this, but this edge case wouldn't happen in prod. Hopefully.
-        //       This whole getup probably leaks memory anyway, thanks to Vanilla's lack of respect to `dispose()`.
+            Throwable failure = null;
+            for(int i = adapters.length - 1; i >= 0; i--){
+                try{
+                    adapters[i].endAndDispose();
+                }catch(RuntimeException | Error e){
+                    if(failure == null) failure = e;
+                    else if(failure != e) failure.addSuppressed(e);
+                }
+            }
+
+            if(failure instanceof RuntimeException e) throw e;
+            if(failure instanceof Error e) throw e;
+        }finally{
+            current = prev;
+        }
     }
 
-    public static class ScopeOverflowException extends Exception{}
+    @Override
+    public boolean isDisposed(){
+        return disposed;
+    }
 
-    public interface AdapterCtor{
-        Adapter get(boolean current);
+    public interface WorldCapture<E extends Throwable>{
+        void run() throws E;
     }
 }

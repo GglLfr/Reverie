@@ -3,14 +3,17 @@ package reverie.plugin;
 import com.sun.source.util.*;
 import com.sun.tools.javac.api.*;
 import com.sun.tools.javac.code.Symbol.*;
-import com.sun.tools.javac.code.Type.*;
+import com.sun.tools.javac.code.*;
 import com.sun.tools.javac.comp.*;
 import com.sun.tools.javac.model.*;
 import com.sun.tools.javac.tree.JCTree.*;
 import com.sun.tools.javac.tree.*;
 import com.sun.tools.javac.util.*;
+import com.sun.tools.javac.util.List;
 
 import javax.tools.Diagnostic.*;
+import java.util.*;
+import java.util.function.*;
 
 public class ReflectPlugin implements Plugin, TaskListener{
     public JavacTrees trees;
@@ -18,10 +21,11 @@ public class ReflectPlugin implements Plugin, TaskListener{
     public JavacElements elements;
     public Attr attr;
     public Names names;
+    public Symtab syms;
     public TreeMaker maker;
 
-    public ClassSymbol refField;
-    public ClassSymbol staticRefField;
+    public ClassSymbol fieldHandle;
+    public final Map<TypeSymbol, FieldHandler> fieldHandlers = new HashMap<>();
 
     @Override
     public String getName(){
@@ -41,6 +45,7 @@ public class ReflectPlugin implements Plugin, TaskListener{
         elements = JavacElements.instance(ctx);
         attr = Attr.instance(ctx);
         names = Names.instance(ctx);
+        syms = Symtab.instance(ctx);
         maker = TreeMaker.instance(ctx);
 
         task.addTaskListener(this);
@@ -50,63 +55,149 @@ public class ReflectPlugin implements Plugin, TaskListener{
     public void finished(TaskEvent e){
         switch(e.getKind()){
             case ENTER -> {
-                refField = elements.getTypeElement("reverie.util.reflect.RefField");
-                staticRefField = elements.getTypeElement("reverie.util.reflect.StaticRefField");
+                fieldHandle = Objects.requireNonNull(elements.getTypeElement("reverie.util.reflect.FieldHandle"));
+                fieldHandlers.putAll(Map.of(
+                    elements.getTypeElement("reverie.util.reflect.StaticRefField"), new FieldHandler(true, FieldHandler::reference),
+                    elements.getTypeElement("reverie.util.reflect.InstanceRefField"), new FieldHandler(false, FieldHandler::reference),
+                    elements.getTypeElement("reverie.util.reflect.InstanceIntField"), new FieldHandler(false, args -> syms.intType),
+                    elements.getTypeElement("reverie.util.reflect.InstanceFloatField"), new FieldHandler(false, args -> syms.floatType)
+                ));
             }
             case ANALYZE -> new TreeTranslator(){
                 @Override
                 public void visitApply(JCMethodInvocation tree){
                     super.visitApply(tree);
+                    if(!(tree.meth instanceof JCFieldAccess select)) return;
 
-                    if(tree.meth instanceof JCFieldAccess select){
-                        var recv = select.selected.type;
-                        if(types.isSubtype(recv, types.erasure(refField.type))){
-                            var path = trees.getPath(e.getCompilationUnit(), tree);
-                            var scope = trees.getScope(path);
-                            var env = scope.getEnv();
+                    boolean getter = select.name.contentEquals("get"), setter = select.name.contentEquals("set");
+                    if(!getter && !setter) return;
 
-                            var typeArgs = recv.getTypeArguments();
-                            if(typeArgs.length() != 2){
-                                trees.printMessage(Kind.ERROR, "Reflection fields must be parameterized", tree, e.getCompilationUnit());
-                                return;
-                            }
+                    var recv = select.selected.type;
+                    if(recv == null || recv.isErroneous()) return;
 
-                            var f = typeArgs.get(1);
-                            if(f instanceof TypeVar){
-                                trees.printMessage(Kind.ERROR, "Reflection fields cannot be used in a generic context", tree, e.getCompilationUnit());
-                                return;
-                            }
+                    FieldHandler handler;
+                    if((handler = fieldHandlers.get(recv.tsym)) == null) return;
 
-                            if(select.name.contentEquals("get")){
-                                result = maker.at(tree.pos).TypeCast(
-                                    maker.Type(f),
-                                    maker.Apply(
-                                        List.nil(),
-                                        maker.Select(maker.Select(select.selected, select.name), names.fromString("invokeExact")),
-                                        List.nil()
-                                    )
-                                );
-                                attr.attribExpr(result, env);
-                            }else if(select.name.contentEquals("set")){
-                                if(tree.args.length() != 1){
-                                    trees.printMessage(Kind.ERROR, "`StaticRefField#set()` must have exactly 1 argument", tree, e.getCompilationUnit());
-                                    return;
-                                }
-
-                                var repl = maker.at(tree.pos).Apply(
-                                    List.nil(),
-                                    maker.Select(maker.Select(select.selected, select.name), names.fromString("invokeExact")),
-                                    List.of(maker.TypeCast(f, tree.args.get(0)))
-                                );
-                                var stat = maker.at(tree.pos).Exec(repl);
-
-                                result = repl;
-                                attr.attribStat(stat, env.dup(stat));
-                            }
-                        }
+                    var path = trees.getPath(e.getCompilationUnit(), tree);
+                    if(path == null){
+                        trees.printMessage(Kind.ERROR, "Cannot determine reflection field invocation scope", tree, e.getCompilationUnit());
+                        return;
                     }
+
+                    var scope = trees.getScope(path);
+                    var env = scope.getEnv();
+
+                    var typeArgs = recv.getTypeArguments();
+                    if(typeArgs.isEmpty()){
+                        trees.printMessage(Kind.ERROR, "Reflection fields must be parameterized", tree, e.getCompilationUnit());
+                        return;
+                    }
+
+                    Type recvType = typeArgs.get(0), fieldType;
+                    JCExpression[] args;
+
+                    if(!handler.isStatic && !isConcreteReference(recvType)){
+                        trees.printMessage(Kind.ERROR, "Reflection fields' receiver type cannot be generic", tree, e.getCompilationUnit());
+                        return;
+                    }
+
+                    try{
+                        fieldType = handler.fieldType.apply(typeArgs);
+                        args = ensureSize(tree.args, handler.isStatic ? (getter ? 0 : 1) : (getter ? 1 : 2));
+                    }catch(IllegalArgumentException err){
+                        trees.printMessage(Kind.ERROR, err.getMessage(), tree, e.getCompilationUnit());
+                        return;
+                    }
+
+                    maker.at(tree.pos);
+                    var handleReceiver = maker.TypeCast(maker.Type(recv), maker.Literal(TypeTag.BOT, null));
+
+                    var handleField = maker.Select(handleReceiver, select.name);
+                    var invokeSelect = maker.Select(
+                        handleField,
+                        names.fromString("invokeExact")
+                    );
+
+                    List<JCExpression> callArgs = List.nil();
+                    JCTypeCast recvCast = null, valCast = null;
+
+                    if(!handler.isStatic){
+                        recvCast = maker.TypeCast(
+                            maker.Type(recvType),
+                            maker.Literal(TypeTag.BOT, null)
+                        );
+                        callArgs = callArgs.append(recvCast);
+                    }
+
+                    if(setter){
+                        var placeholder = switch(fieldType.getTag()){
+                            case INT -> maker.Literal(0);
+                            case FLOAT -> maker.Literal(0f);
+                            default -> maker.Literal(TypeTag.BOT, null);
+                        };
+
+                        valCast = maker.TypeCast(maker.Type(fieldType), placeholder);
+                        callArgs = callArgs.append(valCast);
+                    }
+
+                    var invocation = maker.Apply(List.nil(), invokeSelect, callArgs);
+                    JCExpression replacement;
+
+                    if(getter){
+                        replacement = maker.TypeCast(
+                            maker.Type(fieldType),
+                            invocation
+                        );
+                        attr.attribExpr(replacement, env);
+                    }else{
+                        var statement = maker.Exec(invocation);
+                        attr.attribStat(statement, env.dup(statement));
+                        replacement = invocation;
+                    }
+
+                    handleField.selected = select.selected;
+                    if(recvCast != null){
+                        recvCast.expr = args[0];
+                        recvCast.type = recvCast.type.baseType();
+                    }
+
+                    if(valCast != null){
+                        valCast.expr = handler.isStatic ? args[0] : args[1];
+                        valCast.type = valCast.type.baseType();
+                    }
+
+                    result = replacement;
                 }
             }.translate(trees.getTree(e.getTypeElement()));
         }
+    }
+
+    public record FieldHandler(boolean isStatic, Function<List<Type>, Type> fieldType){
+        private static Type reference(List<Type> args){
+            if(args.length() != 2) throw new IllegalArgumentException("Reflection fields must be parameterized");
+
+            var type = args.get(1);
+            if(!isConcreteReference(type))
+                throw new IllegalArgumentException("Reflection fields' field type must have a concrete erasure");
+
+            return type;
+        }
+    }
+
+    private static JCExpression[] ensureSize(List<JCExpression> args, int length){
+        if(args.length() != length) throw new IllegalArgumentException("Wrong number of arguments");
+        var out = new JCExpression[length];
+        for(int i = 0; i < length; i++) out[i] = args.get(i);
+        return out;
+    }
+
+    private static boolean isConcreteReference(Type type){
+        return switch(type.getKind()){
+            case DECLARED -> true;
+            case ARRAY -> isConcreteReference(
+                ((Type.ArrayType)type).elemtype
+            ) || ((Type.ArrayType)type).elemtype.isPrimitive();
+            default -> false;
+        };
     }
 }

@@ -3,10 +3,12 @@ package reverie.util.reflect;
 import java.lang.invoke.*;
 import java.lang.reflect.*;
 
-public abstract sealed class RefField<C> permits StaticRefField{
+public abstract sealed class FieldHandle<C> permits
+    StaticRefField,
+    InstanceIntField, InstanceFloatField, InstanceRefField{
     public final MethodHandle get, set;
 
-    protected RefField(Class<C> containing, String name){
+    protected FieldHandle(Class<? super C> containing, String name){
         try{
             var lookup = MethodHandles.lookup();
             var f = containing.getDeclaredField(name);
