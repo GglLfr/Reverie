@@ -7,19 +7,19 @@ import mindustry.game.EventType.*;
 import reverie.world.scope.adapter.*;
 
 public final class WorldScope implements Disposable{
-    static final IntMap<WorldScope> all = new IntMap<>();
+    static final Seq<WorldScope> all = new Seq<>();
     static WorldScope topLevel, current;
+    static boolean io;
 
     static{
-        all.put(0, topLevel = current = new WorldScope());
-        topLevel.id = 0;
+        all.add(topLevel = current = new WorldScope());
         topLevel.initTopLevel();
 
         Events.on(ResetEvent.class, e -> { // TODO: Rebind event on top-level scope migration.
             if(topLevel != current) throw new AssertionError("Top-level scope must be the current one");
 
             WorldScope retain = null;
-            for(var scope : all.values()){
+            for(var scope : all){
                 if(scope == topLevel){
                     if(retain != null) throw new AssertionError("Multiple top-level world scope");
                     else retain = scope;
@@ -28,11 +28,9 @@ public final class WorldScope implements Disposable{
 
             if(retain == null) throw new AssertionError("No top-level world scope");
             all.clear();
-            all.put(retain.id, retain);
+            all.add(retain);
         });
     }
-
-    int id;
 
     // NOTE: Top-level scopes *never* have their `depth` set to 0, it must be at least 1.
     //       Analogously, it is as if the game is within the context of the top-level scope's `with()`.
@@ -67,8 +65,17 @@ public final class WorldScope implements Disposable{
         }
     }
 
+    public static WorldScope fork(){
+        if(io) throw new IllegalStateException("Do not call `fork()` while saving to/reading from saves");
+
+        var out = new WorldScope();
+        all.add(out);
+        out.initDownstream();
+        return out;
+    }
+
     /** @return Whether this world scope is top-level <b>and</b> not currently within the context of another scope. */
-    public boolean isTopIndependently(){
+    public boolean isRootNoncapturing(){
         return this == topLevel && this == current && depth == 1;
     }
 
@@ -107,10 +114,10 @@ public final class WorldScope implements Disposable{
     public void dispose(){
         if(disposed) return;
 
-        if(!current.isTopIndependently())
-            throw new IllegalStateException("`dispose()` must only be called by top-level scope nonrecursively");
         if(this == topLevel)
             throw new IllegalStateException("Cannot `dispose()` the top-level scope");
+        if(depth != 0)
+            throw new IllegalStateException("`dispose()` must only be called outside of `with()`");
 
         disposed = true;
 

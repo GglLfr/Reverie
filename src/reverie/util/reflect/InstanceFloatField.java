@@ -1,8 +1,8 @@
 package reverie.util.reflect;
 
 public final class InstanceFloatField<C> extends FieldHandle<C>{
-    public InstanceFloatField(Class<? super C> containing, String name){
-        super(containing, name);
+    public InstanceFloatField(Class<?> containing, String name){
+        super(containing, null, float.class, name);
     }
 
     public native float get(C instance);

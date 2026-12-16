@@ -24,7 +24,7 @@ public abstract sealed class Adapter<T extends Disposable> implements Disposable
         stack.ensureCapacity(1);
 
         int index = stack.size++;
-        stack.items[index] = current(stack.items[index]);
+        stack.set(index, current(stack.get(index)));
 
         apply(stored);
     }
@@ -33,7 +33,8 @@ public abstract sealed class Adapter<T extends Disposable> implements Disposable
         if(stack.size == 0) throw new IllegalStateException("Do not call `end()` without `begin()`");
 
         stored = current(stored);
-        apply(stack.items[--stack.size]);
+        apply(stack.get(stack.size - 1));
+        stack.size--;
     }
 
     public final void endAndDispose(){
@@ -42,7 +43,8 @@ public abstract sealed class Adapter<T extends Disposable> implements Disposable
             stored = current(stored);
             dispose();
         }finally{
-            apply(stack.items[--stack.size]);
+            apply(stack.get(stack.size - 1));
+            stack.size--;
         }
     }
 
