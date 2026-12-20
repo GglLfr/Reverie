@@ -13,14 +13,16 @@ import reverie.graphics.g2d.*;
 import reverie.io.*;
 import reverie.util.*;
 import reverie.util.debug.*;
+import reverie.world.scope.*;
 
+import static arc.Core.*;
 import static mindustry.Vars.*;
 
 public class Reverie extends Mod{
-    protected static LoadedMod mod;
+    private static LoadedMod mod;
 
     public Reverie(){
-        if(OS.isAndroid) throw new UnsupportedOperationException("Reverie is not supported yet on Android");
+        if(!app.isDesktop()) throw new UnsupportedOperationException("Reverie is not supported yet on Android");
 
         Tasks.initMainThread();
         if(OS.hasEnvFlag("REVERIE_DEBUG")){
@@ -33,6 +35,9 @@ public class Reverie extends Mod{
 
             RShaders.load();
             Draw2d.init();
+
+            States.init();
+            WorldScope.init();
 
             SaveVersion.addCustomChunk("reverie", new Chunks());
         }));

@@ -22,29 +22,50 @@ public class WeakRefMap<K, V>{
         }
     };
 
-    public void clean(){
+    public void clean() throws InterruptedException{
+        while(true){
+            var stale = queue.remove();
+            synchronized(backing){
+                backing.remove(stale);
+            }
+        }
+    }
+
+    public void tryClean(){
         Reference<? extends K> stale;
-        while((stale = queue.poll()) != null) backing.remove(stale);
+        while((stale = queue.poll()) != null){
+            synchronized(backing){
+                backing.remove(stale);
+            }
+        }
     }
 
     public @Nullable V put(K key, @Nullable V value){
         if(key == null) throw new IllegalArgumentException("key cannot be null.");
-        return backing.put(new Key<>(key, queue), value);
+        synchronized(backing){
+            return backing.put(new Key<>(key, queue), value);
+        }
     }
 
     public @Nullable V get(K key){
-        return backing.get(key);
+        synchronized(backing){
+            return backing.get(key);
+        }
     }
 
     public V get(K key, Prov<V> ifMissing){
-        var value = backing.get(key);
-        if(value == null) backing.put(new Key<>(key, queue), value = ifMissing.get());
+        synchronized(backing){
+            var value = backing.get(key);
+            if(value == null) backing.put(new Key<>(key, queue), value = ifMissing.get());
 
-        return value;
+            return value;
+        }
     }
 
     public @Nullable V remove(K key){
-        return backing.remove(key);
+        synchronized(backing){
+            return backing.remove(key);
+        }
     }
 
     private static final class Key<K> extends WeakReference<K>{

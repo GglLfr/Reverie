@@ -6,7 +6,7 @@ import java.lang.invoke.*;
 import java.lang.reflect.*;
 
 public abstract sealed class FieldHandle<C> permits
-    StaticRefField,
+    StaticRefField, StaticBooleanField,
     InstanceIntField, InstanceFloatField, InstanceRefField{
     public final MethodHandle get, set;
 

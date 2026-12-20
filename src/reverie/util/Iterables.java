@@ -1,6 +1,7 @@
 package reverie.util;
 
 import arc.func.*;
+import arc.util.*;
 
 import java.lang.reflect.*;
 import java.util.*;
@@ -18,6 +19,20 @@ public final class Iterables{
     public static <S, T> T[] map(T[] dst, S[] src, Func<S, T> mapper){
         if(dst.length < src.length) dst = Arrays.copyOf(dst, src.length);
         for(int i = 0, len = src.length; i < len; i++) dst[i] = mapper.get(src[i]);
+        return dst;
+    }
+
+    public static byte[] copyOf(byte[] src, int srcOff, @Nullable byte[] dst, int dstOff, int len){
+        Objects.requireNonNull(src);
+        Objects.checkFromIndexSize(srcOff, len, src.length);
+
+        if(dstOff < 0 || dstOff > Integer.MAX_VALUE - len) throw new IndexOutOfBoundsException();
+
+        int required = dstOff + len;
+        if(dst == null) dst = new byte[required];
+        else if(dst.length < required) dst = Arrays.copyOf(dst, required);
+
+        System.arraycopy(src, srcOff, dst, dstOff, len);
         return dst;
     }
 

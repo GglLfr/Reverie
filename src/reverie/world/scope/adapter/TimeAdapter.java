@@ -49,21 +49,16 @@ public final class TimeAdapter extends Adapter<TimeModule>{
         Time_removal.set(src.removal);
         Time_marks.set(src.marks);
 
-        src.runs = src.removal = null;
-        src.marks = null;
-
         var lock = Timer_threadLock.get();
         synchronized(lock){
             var thread = Timer_thread.get();
             if(thread != null && Timer_TimerThread_files.get(thread) == Core.files){
                 Timer_TimerThread_instances.get(thread).set(src.timerInstances);
                 Timer_TimerThread_instance.set(thread, src.timerInstance);
-
-                src.timerInstances.clear();
-                src.timerInstance = null;
             }
             lock.notifyAll();
         }
+        src.clear();
     }
 
     @Override
@@ -90,7 +85,7 @@ public final class TimeAdapter extends Adapter<TimeModule>{
         return out;
     }
 
-    public static class TimeModule implements Disposable{
+    public static final class TimeModule implements Disposable{
         private Seq<DelayRun> runs, removal;
         private LongSeq marks;
 
@@ -99,6 +94,10 @@ public final class TimeAdapter extends Adapter<TimeModule>{
 
         @Override
         public void dispose(){
+            clear();
+        }
+
+        private void clear(){
             if(runs != null) runs.clear();
             if(removal != null) removal.clear();
             if(marks != null) marks.clear();

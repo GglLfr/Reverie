@@ -1,36 +1,23 @@
 package reverie.world.scope;
 
 import arc.*;
+import arc.func.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.game.EventType.*;
+import reverie.util.*;
+import reverie.util.collection.*;
 import reverie.world.scope.adapter.*;
 
+import static mindustry.Vars.*;
+
 public final class WorldScope implements Disposable{
+    // TODO: Generational sparse set data structural to support O(1) addition and removal with stable IDs.
     static final Seq<WorldScope> all = new Seq<>();
     static WorldScope topLevel, current;
     static boolean io;
 
-    static{
-        all.add(topLevel = current = new WorldScope());
-        topLevel.initTopLevel();
-
-        Events.on(ResetEvent.class, e -> { // TODO: Rebind event on top-level scope migration.
-            if(topLevel != current) throw new AssertionError("Top-level scope must be the current one");
-
-            WorldScope retain = null;
-            for(var scope : all){
-                if(scope == topLevel){
-                    if(retain != null) throw new AssertionError("Multiple top-level world scope");
-                    else retain = scope;
-                }else scope.dispose();
-            }
-
-            if(retain == null) throw new AssertionError("No top-level world scope");
-            all.clear();
-            all.add(retain);
-        });
-    }
+    static final Seq<Cons<WorldScope>> listeners = new Seq<>();
 
     // NOTE: Top-level scopes *never* have their `depth` set to 0, it must be at least 1.
     //       Analogously, it is as if the game is within the context of the top-level scope's `with()`.
@@ -40,6 +27,10 @@ public final class WorldScope implements Disposable{
         // NOTE: Never rearrange this, they are arranged by dependency order.
         new EventsAdapter(),
         new TimeAdapter(),
+        new CoreAdapter(),
+        new VarsAdapter(),
+        new GroupsAdapter(),
+        new SaveIOAdapter(),
     };
 
     void initTopLevel(){
@@ -49,20 +40,91 @@ public final class WorldScope implements Disposable{
     }
 
     void initDownstream(){
+        var prev = current;
+        current = this;
+
+        Throwable failure = null;
         disposed = true;
         int i = 0;
+
         try{
             for(; i < adapters.length; i++){
                 adapters[i].createNew();
                 adapters[i].begin();
             }
+
+            for(var listener : listeners) listener.get(this);
             disposed = false;
+        }catch(Throwable e){
+            failure = e;
         }finally{
             for(i--; i >= 0; i--){
-                if(disposed) adapters[i].endAndDispose();
-                else adapters[i].end();
+                if(failure != null){ // Implies `disposed == true`.
+                    try{
+                        adapters[i].endAndDispose();
+                    }catch(Throwable e){
+                        failure.addSuppressed(e);
+                    }
+                }else adapters[i].end();
             }
+
+            current = prev;
+            if(failure != null) Tasks.rethrowAsRuntime(failure);
         }
+    }
+
+    public static WorldScope current(){
+        return current;
+    }
+
+    public static void scoped(Cons<WorldScope> cons){
+        listeners.add(cons);
+    }
+
+    public static <T> void scoped(WeakRefMap<WorldScope, T> map, Prov<T> prov){
+        listeners.add(s -> map.put(s, prov.get()));
+    }
+
+    public static <E> void scoped(Class<E> eventType, Cons2<WorldScope, E> eventListener){
+        listeners.add(s -> Events.on(eventType, listener -> eventListener.get(s, listener)));
+    }
+
+    public static void scoped(Object event, Cons<WorldScope> eventListener){
+        listeners.add(s -> Events.run(event, () -> eventListener.get(s)));
+    }
+
+    /** Call <b>once</b> in the mod constructor in the main thread to initialize top-level world scope. */
+    public static void init(){
+        scoped(StateChangeEvent.class, (s, e) -> {
+            if(!s.isRootNoncapturing()) return;
+            for(var scope : all){
+                if(scope == s) continue;
+                if(!scope.with(1, () -> state.set(e.to))) throw new AssertionError("Unexpected recursion");
+            }
+        });
+
+        scoped(ResetEvent.class, (s, e) -> {
+            if(!s.isRootNoncapturing()) return;
+
+            WorldScope retain = null;
+            for(var scope : all){
+                if(scope == s){
+                    if(retain != null) throw new AssertionError("Multiple top-level world scope");
+                    else retain = scope;
+                }else scope.dispose();
+            }
+
+            if(retain == null) throw new AssertionError("No top-level world scope");
+            all.clear();
+            all.add(retain);
+
+            System.gc(); // Try to dispose the inner worlds as soon as possible.
+        });
+
+        all.add(topLevel = current = new WorldScope());
+        topLevel.initTopLevel();
+
+        for(var listener : listeners) listener.get(topLevel);
     }
 
     public static WorldScope fork(){
@@ -130,14 +192,13 @@ public final class WorldScope implements Disposable{
             for(int i = adapters.length - 1; i >= 0; i--){
                 try{
                     adapters[i].endAndDispose();
-                }catch(RuntimeException | Error e){
+                }catch(Throwable e){
                     if(failure == null) failure = e;
-                    else if(failure != e) failure.addSuppressed(e);
+                    else failure.addSuppressed(e);
                 }
             }
 
-            if(failure instanceof RuntimeException e) throw e;
-            if(failure instanceof Error e) throw e;
+            if(failure != null) Tasks.rethrowAsRuntime(failure);
         }finally{
             current = prev;
         }

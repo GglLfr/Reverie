@@ -4,7 +4,8 @@ import arc.struct.*;
 import arc.util.*;
 
 public abstract sealed class Adapter<T extends Disposable> implements Disposable permits
-    EventsAdapter, TimeAdapter{
+    CoreAdapter, EventsAdapter, TimeAdapter,
+    GroupsAdapter, SaveIOAdapter, VarsAdapter{
     private T stored;
     private final Seq<T> stack = new Seq<>(1);
 

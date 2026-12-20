@@ -58,6 +58,7 @@ public class ReflectPlugin implements Plugin, TaskListener{
                 fieldHandle = Objects.requireNonNull(elements.getTypeElement("reverie.util.reflect.FieldHandle"));
                 fieldHandlers.putAll(Map.of(
                     elements.getTypeElement("reverie.util.reflect.StaticRefField"), new FieldHandler(true, FieldHandler::reference),
+                    elements.getTypeElement("reverie.util.reflect.StaticBooleanField"), new FieldHandler(true, args -> syms.booleanType),
                     elements.getTypeElement("reverie.util.reflect.InstanceRefField"), new FieldHandler(false, FieldHandler::reference),
                     elements.getTypeElement("reverie.util.reflect.InstanceIntField"), new FieldHandler(false, args -> syms.intType),
                     elements.getTypeElement("reverie.util.reflect.InstanceFloatField"), new FieldHandler(false, args -> syms.floatType)
@@ -131,8 +132,14 @@ public class ReflectPlugin implements Plugin, TaskListener{
 
                     if(setter){
                         var placeholder = switch(fieldType.getTag()){
+                            case BOOLEAN -> maker.Literal(false);
+                            case BYTE -> maker.Literal((byte)0);
+                            case SHORT -> maker.Literal((short)0);
                             case INT -> maker.Literal(0);
+                            case LONG -> maker.Literal((long)0);
+                            case CHAR -> maker.Literal('\0');
                             case FLOAT -> maker.Literal(0f);
+                            case DOUBLE -> maker.Literal(0d);
                             default -> maker.Literal(TypeTag.BOT, null);
                         };
 

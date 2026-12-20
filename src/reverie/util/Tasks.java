@@ -16,7 +16,7 @@ import static reverie.util.Temporaries.*;
 
 public final class Tasks{
     private static final boolean disableMt = false; // For debugging.
-    private static final ThreadLocal<Seq<Runnable>> tasks = Threads.local(() -> new Seq<>(false, 4096, Runnable.class));
+    private static final ThreadLocal<Seq<Runnable>> tasks = Threads.local(() -> new Seq<>(false, 16, Runnable.class));
     private static final ForkJoinPool pool = disableMt ? null : ForkJoinPool.commonPool();
 
     private static Thread mainThread;
@@ -90,7 +90,7 @@ public final class Tasks{
             throw new RuntimeException(e);
         }
 
-        if(latch.value instanceof ThrowableWrapper w) rethrowAsRuntime(w.ex);
+        if(latch.value instanceof ThrowableWrapper w) return rethrowAsRuntime(w.ex);
         return (T)latch.value;
     }
 
@@ -157,7 +157,7 @@ public final class Tasks{
         }
     }
 
-    public static void rethrowAsRuntime(Throwable t) throws RuntimeException{
+    public static <T> T rethrowAsRuntime(Throwable t) throws RuntimeException{
         if(t instanceof RuntimeException e) throw e;
         else if(t instanceof Error e) throw e;
         else throw new RuntimeException(t);

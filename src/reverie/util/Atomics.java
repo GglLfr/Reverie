@@ -67,6 +67,10 @@ public final class Atomics{
     }
 
     private static class WithMemoryOrder{
+        private WithMemoryOrder(){
+            throw new AssertionError();
+        }
+
         private static int getOpaque(AtomicInteger integer){
             return integer.getOpaque();
         }

@@ -2,11 +2,14 @@ package reverie.world.scope;
 
 import arc.struct.*;
 import arc.util.*;
+import mindustry.io.*;
 import mindustry.io.SaveIO.*;
 import reverie.io.*;
+import reverie.util.*;
 
 import java.io.*;
 
+import static mindustry.Vars.*;
 import static reverie.world.scope.WorldScope.*;
 
 public final class WorldScopeIO{
@@ -40,15 +43,20 @@ public final class WorldScopeIO{
             if(top == -1) throw new AssertionError("Found no top-level world scopes");
             for(int i = 0; i < len; i++){
                 if(i == top) continue;
+
+                var payload = new ByteArrayOutputStream();
                 if(!all.get(i).with(1, () -> {
                     try{
                         // TODO: This writes unnecessary (and potentially breaking) information such as data patches as well.
-                        //SaveIO.write(out, new SaveOptions());
-                    }catch(SaveException e){
+                        SaveIO.write(payload, new SaveOptions());
+                    }catch(RuntimeException e){
                         if(e.getCause() instanceof IOException io) throw io;
                         else throw new AssertionError("Failed to save downstream world scope", e.getCause());
                     }
                 })) throw new AssertionError("Unexpected recursion");
+
+                out.writeInt(payload.size());
+                payload.writeTo(out);
             }
 
             Log.debug("[Reverie] Wrote @ world scopes; top-level scope was at index @.", len, top);
@@ -62,7 +70,6 @@ public final class WorldScopeIO{
             throw new IOException("`load()` must only be called by top-level scope nonrecursively");
         Log.debug("[Reverie] Began reading world scopes.");
 
-        var prev = current;
         var prevAll = new Seq<>(all);
         all.clear();
 
@@ -78,11 +85,12 @@ public final class WorldScopeIO{
 
                     all.ensureCapacity(len);
                     for(int i = 0; i < len; i++){
-                        var scope = new WorldScope();
-                        if(i == top) (topLevel = current = scope).initTopLevel();
-                        else scope.initDownstream();
-
-                        all.add(scope);
+                        if(i == top) all.add(topLevel);
+                        else{
+                            var scope = new WorldScope();
+                            Tasks.onMain(scope::initDownstream);
+                            all.add(scope);
+                        }
                     }
 
                     for(int i = 0; i < len; i++){
@@ -90,19 +98,29 @@ public final class WorldScopeIO{
 
                         boolean done;
                         try{
+                            var buf = new byte[in.readInt()];
+                            in.readFully(buf);
+
+                            var payload = new ByteArrayInputStream(buf);
                             done = all.get(i).with(1, () -> {
                                 try{
                                     // TODO: This reads unnecessary (and potentially breaking) information such as data patches as well.
-                                    //SaveIO.load(in, world.context);
+                                    Tasks.onMain(() -> SaveIO.load(payload, world.context));
                                 }catch(SaveException e){
                                     if(e.getCause() instanceof IOException io) throw io;
                                     else throw new IOException("Failed to load downstream world scope", e.getCause());
                                 }
                             });
                         }catch(IOException e){
-                            for(int j = i; j >= 0; j--){
+                            for(int j = len - 1; j >= 0; j--){
                                 if(j == top) continue;
-                                all.get(j).dispose();
+
+                                var scope = all.get(j);
+                                try{
+                                    Tasks.onMain(scope::dispose);
+                                }catch(Throwable t){
+                                    e.addSuppressed(t);
+                                }
                             }
                             throw e;
                         }
@@ -117,12 +135,11 @@ public final class WorldScopeIO{
         }catch(IOException e){
             all.clear();
             all.addAll(prevAll);
-            topLevel = current = prev;
             throw e;
         }finally{
             io = false;
         }
 
-        for(var scope : prevAll) if(scope != prev) scope.dispose();
+        for(var scope : prevAll) if(scope != current) Tasks.onMain(scope::dispose);
     }
 }
