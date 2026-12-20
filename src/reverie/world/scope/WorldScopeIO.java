@@ -140,6 +140,7 @@ public final class WorldScopeIO{
             io = false;
         }
 
+        WorldScopeRef.resolve();
         for(var scope : prevAll) if(scope != current) Tasks.onMain(scope::dispose);
     }
 }
