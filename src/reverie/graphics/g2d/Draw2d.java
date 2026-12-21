@@ -24,6 +24,8 @@ import static mindustry.Vars.*;
 import static reverie.util.Temporaries.*;
 
 public final class Draw2d{
+    public static float fov = 90f;
+
     private static RFrameBuffer scene;
     private static final IntBuffer viewport = Buffers.newIntBuffer(4);
 

@@ -6,5 +6,7 @@ uniform sampler2D u_worldLink;
 out vec4 fragColor;
 
 void main(){
-    fragColor = texture(u_worldLink, v_texCoords) * texture(u_texture, v_texCoords);
+    vec4 linked = texture(u_worldLink, v_texCoords);
+    vec4 mask = texture(u_texture, v_texCoords);
+    fragColor = vec4(linked.rgb, mask.a);
 }

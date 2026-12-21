@@ -10,6 +10,7 @@ import mindustry.entities.*;
 import mindustry.game.EventType.*;
 import mindustry.graphics.*;
 import reverie.gen.*;
+import reverie.graphics.g2d.*;
 import reverie.graphics.gl.*;
 
 import java.util.*;
@@ -54,40 +55,59 @@ public class WorldHolders{
 
                 // TODO: Pool these matrices.
                 Mat prevProj = new Mat(Draw.proj()), prevTrns = new Mat(Draw.trans());
+                float
+                    focal = camera.height / (2f * (float)Math.tan(Draw2d.fov * Mathf.degRad / 2f)),
+                    dst = focal - link.z,
+                    perspectiveScl = focal / dst,
+                    sx = link.xScl * perspectiveScl, sy = link.yScl * perspectiveScl,
 
-                float cameraX = camera.position.x;
-                float cameraY = camera.position.y;
-                float viewWidth = camera.width;
-                float viewHeight = camera.height;
+                    cameraX = camera.position.x, cameraY = camera.position.y,
+                    viewWidth = camera.width, viewHeight = camera.height,
 
+                    projX = cameraX + (link.x - cameraX) * perspectiveScl,
+                    projY = cameraY + (link.y - cameraY) * perspectiveScl;
+
+                if(dst <= 0f || Mathf.equal(sx, 0f) || Mathf.equal(sy, 0f)) return;
                 if(target.with(1, () -> {
-                    var transform = new Mat(prevTrns).translate(link.x, link.y).rotate(link.rotation).scale(link.xScl, link.yScl);
+                    var transform = new Mat().translate(projX, projY).rotate(link.rotation).scale(sx, sy);
+                    var projection = new Mat(prevProj).mul(prevTrns).mul(transform);
+                    var previousCamera = camera;
+                    camera = new Camera(){
+                        @Override
+                        public void update(){
+                            super.update();
+                            mat.set(projection);
+                            inv.set(mat).inv();
+                        }
+                    };
 
-                    float cos = Mathf.cosDeg(link.rotation);
-                    float sin = Mathf.sinDeg(link.rotation);
-
-                    float dx = cameraX - link.x;
-                    float dy = cameraY - link.y;
+                    float
+                        cos = Mathf.cosDeg(link.rotation), sin = Mathf.sinDeg(link.rotation),
+                        dx = cameraX - projX, dy = cameraY - projY;
 
                     camera.position.set(
-                        (cos * dx + sin * dy) / link.xScl,
-                        (-sin * dx + cos * dy) / link.yScl
+                        (cos * dx + sin * dy) / sx,
+                        (-sin * dx + cos * dy) / sy
                     );
 
-                    camera.width = (Math.abs(cos) * viewWidth + Math.abs(sin) * viewHeight) / Math.abs(link.xScl);
-                    camera.height = (Math.abs(sin) * viewWidth + Math.abs(cos) * viewHeight) / Math.abs(link.yScl);
+                    camera.width = (Math.abs(cos) * viewWidth + Math.abs(sin) * viewHeight) / Math.abs(sx);
+                    camera.height = (Math.abs(sin) * viewWidth + Math.abs(cos) * viewHeight) / Math.abs(sy);
                     camera.update();
 
                     buffer.resize(graphics.getWidth(), graphics.getHeight());
                     buffer.begin(Color.clear); // TODO: Should `renderer.clearColor` be set to `Color.clear`?
-                    Draw.trans(transform);
 
                     Draw.trans(new Mat());
+                    Blending.disabled.apply();
+
                     try{
+                        renderer.animateWater = renderer.animateShields = true; // TODO: Handle this in `VarsAdapter`.
                         renderer.draw();
                     }finally{
                         buffer.end();
+                        Blending.normal.apply();
 
+                        camera = previousCamera;
                         Draw.proj(prevProj);
                         Draw.trans(prevTrns);
                     }
