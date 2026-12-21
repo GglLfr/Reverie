@@ -26,6 +26,10 @@ public final class WorldScopeRef{
         id = all.indexOf(scope); // TODO: Support removals.
     }
 
+    static void clear(){
+        refs.clear();
+    }
+
     static void resolve(){
         var it = refs.iterator();
         while(it.hasNext()){

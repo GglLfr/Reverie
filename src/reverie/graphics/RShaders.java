@@ -10,6 +10,7 @@ public final class RShaders{
 
     public static DepthScreenspaceShader depthScreenspace;
     public static DepthAtmosphereShader depthAtmosphere;
+    public static WorldLinkLayerShader worldLink;
 
     private RShaders(){
         throw new AssertionError();
@@ -21,6 +22,7 @@ public final class RShaders{
 
         depthScreenspace = new DepthScreenspaceShader();
         depthAtmosphere = new DepthAtmosphereShader();
+        worldLink = new WorldLinkLayerShader();
     }
 
     public static Fi file(String name){

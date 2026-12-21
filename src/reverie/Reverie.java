@@ -33,8 +33,11 @@ public class Reverie extends Mod{
             mod = mods.getMod(Reverie.class);
             if(!isModEnabled()) return;
 
-            RShaders.load();
-            Draw2d.init();
+            if(!headless){
+                CacheLayers.load();
+                RShaders.load();
+                Draw2d.init();
+            }
 
             States.init();
             WorldScope.init();

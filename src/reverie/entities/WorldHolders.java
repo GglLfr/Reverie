@@ -24,10 +24,11 @@ public class WorldHolders{
     public @Nullable RFrameBuffer linkBuffer;
 
     public WorldHolders(){
-        Seq<WorldLink> links = new Seq<>();
-
         Events.on(WorldLoadEvent.class, e -> {
-            if(!headless) linkBuffer = new RFrameBuffer(graphics.getWidth(), graphics.getHeight());
+            if(!headless){
+                if(linkBuffer != null && !linkBuffer.isDisposed()) linkBuffer.dispose();
+                linkBuffer = new RFrameBuffer(graphics.getWidth(), graphics.getHeight());
+            }
         });
 
         Events.on(ResetEvent.class, e -> {
@@ -38,17 +39,18 @@ public class WorldHolders{
             }
         });
 
-        Events.run(Trigger.preDraw, () -> {
+        Seq<WorldLink> links = new Seq<>();
+        Events.run(Trigger.draw, () -> {
             if(linkBuffer == null) return;
             linkBuffer.resize(graphics.getWidth(), graphics.getHeight());
 
             links.clear();
             group.each(e -> e instanceof WorldLink && e.ref != null, e -> {
                 var link = (WorldLink)e;
-                if(link.z >= 0f) return;
+                var target = e.ref.get();
+                if(target.isDisposed()) return;
 
                 var buffer = link.buffer();
-                links.add(link);
 
                 // TODO: Pool these matrices.
                 Mat prevProj = new Mat(Draw.proj()), prevTrns = new Mat(Draw.trans());
@@ -58,7 +60,7 @@ public class WorldHolders{
                 float viewWidth = camera.width;
                 float viewHeight = camera.height;
 
-                e.ref.get().with(1, () -> {
+                if(target.with(1, () -> {
                     var transform = new Mat(prevTrns).translate(link.x, link.y).rotate(link.rotation).scale(link.xScl, link.yScl);
 
                     float cos = Mathf.cosDeg(link.rotation);
@@ -80,20 +82,24 @@ public class WorldHolders{
                     buffer.begin(Color.clear); // TODO: Should `renderer.clearColor` be set to `Color.clear`?
                     Draw.trans(transform);
 
+                    Draw.trans(new Mat());
                     try{
-                        renderer.update();
+                        renderer.draw();
                     }finally{
                         buffer.end();
 
                         Draw.proj(prevProj);
                         Draw.trans(prevTrns);
                     }
-                });
+                })) links.add(link);
             });
 
             links.sort(linkSorter);
             linkBuffer.begin(Color.clear);
-            for(var l : links) Draw.blit(l.buffer(), Shaders.screenspace);
+            for(var l : links){
+                if(l.z > 0f) continue; // TODO: Draw above worlds to a different buffer.
+                Draw.blit(l.buffer(), Shaders.screenspace);
+            }
             linkBuffer.end();
         });
     }

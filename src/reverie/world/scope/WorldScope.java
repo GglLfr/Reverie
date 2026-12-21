@@ -114,6 +114,7 @@ public final class WorldScope implements Disposable{
 
         scoped(ResetEvent.class, (s, e) -> {
             if(!s.isRootNoncapturing()) return;
+            WorldScopeRef.clear();
 
             WorldScope retain = null;
             for(var scope : all){
