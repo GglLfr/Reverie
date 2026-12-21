@@ -16,8 +16,7 @@ abstract class WorldLinkComp implements WorldHolderc, Position{
     @Import WorldScopeRef ref;
     private transient @Nullable RFrameBuffer buffer;
 
-    @SyncField(true) float x, y, z, xScl = 1f, yScl = 1f;
-    @SyncField(false) float rotation;
+    @SyncField(true) float x, y, z;
 
     <E extends Throwable> void fork(WorldCapture<E> loader) throws E{
         // TODO: Support for world scope removals.

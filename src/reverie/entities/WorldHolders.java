@@ -59,7 +59,6 @@ public class WorldHolders{
                     focal = camera.height / (2f * (float)Math.tan(Draw2d.fov * Mathf.degRad / 2f)),
                     dst = focal - link.z,
                     perspectiveScl = focal / dst,
-                    sx = link.xScl * perspectiveScl, sy = link.yScl * perspectiveScl,
 
                     cameraX = camera.position.x, cameraY = camera.position.y,
                     viewWidth = camera.width, viewHeight = camera.height,
@@ -67,9 +66,9 @@ public class WorldHolders{
                     projX = cameraX + (link.x - cameraX) * perspectiveScl,
                     projY = cameraY + (link.y - cameraY) * perspectiveScl;
 
-                if(dst <= 0f || Mathf.equal(sx, 0f) || Mathf.equal(sy, 0f)) return;
+                if(dst <= 0f || Mathf.equal(perspectiveScl, 0f)) return;
                 if(target.with(1, () -> {
-                    var transform = new Mat().translate(projX, projY).rotate(link.rotation).scale(sx, sy);
+                    var transform = new Mat().translate(projX, projY).scale(perspectiveScl, perspectiveScl);
                     var projection = new Mat(prevProj).mul(prevTrns).mul(transform);
                     var previousCamera = camera;
                     camera = new Camera(){
@@ -81,17 +80,9 @@ public class WorldHolders{
                         }
                     };
 
-                    float
-                        cos = Mathf.cosDeg(link.rotation), sin = Mathf.sinDeg(link.rotation),
-                        dx = cameraX - projX, dy = cameraY - projY;
-
-                    camera.position.set(
-                        (cos * dx + sin * dy) / sx,
-                        (-sin * dx + cos * dy) / sy
-                    );
-
-                    camera.width = (Math.abs(cos) * viewWidth + Math.abs(sin) * viewHeight) / Math.abs(sx);
-                    camera.height = (Math.abs(sin) * viewWidth + Math.abs(cos) * viewHeight) / Math.abs(sy);
+                    camera.position.set((cameraX - projX) / perspectiveScl, (cameraY - projY) / perspectiveScl);
+                    camera.width = viewWidth / Math.abs(perspectiveScl);
+                    camera.height = viewHeight / Math.abs(perspectiveScl);
                     camera.update();
 
                     buffer.resize(graphics.getWidth(), graphics.getHeight());
