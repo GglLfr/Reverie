@@ -58,6 +58,12 @@ public final class WorldScope implements Disposable{
         }catch(Throwable e){
             failure = e;
         }finally{
+            if(failure != null) try{
+                Events.fire(new WorldScopeDisposed());
+            }catch(Throwable e){
+                failure.addSuppressed(e);
+            }
+
             for(i--; i >= 0; i--){
                 if(failure != null){ // Implies `disposed == true`.
                     try{
@@ -82,7 +88,10 @@ public final class WorldScope implements Disposable{
     }
 
     public static <T> void scoped(WeakRefMap<WorldScope, T> map, Prov<T> prov){
-        listeners.add(s -> map.put(s, prov.get()));
+        listeners.add(s -> {
+            map.put(s, prov.get());
+            Events.on(WorldScopeDisposed.class, e -> map.remove(s));
+        });
     }
 
     public static <E> void scoped(Class<E> eventType, Cons2<WorldScope, E> eventListener){
@@ -187,8 +196,14 @@ public final class WorldScope implements Disposable{
         current = this;
         for(var adapter : adapters) adapter.begin();
 
+        Throwable failure = null;
         try{
-            Throwable failure = null;
+            Events.fire(new WorldScopeDisposed());
+        }catch(Throwable e){
+            failure = e;
+        }
+
+        try{
             for(int i = adapters.length - 1; i >= 0; i--){
                 try{
                     adapters[i].endAndDispose();
@@ -208,6 +223,8 @@ public final class WorldScope implements Disposable{
     public boolean isDisposed(){
         return disposed;
     }
+
+    public static class WorldScopeDisposed{}
 
     public interface WorldCapture<E extends Throwable>{
         void run() throws E;

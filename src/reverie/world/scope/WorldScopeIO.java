@@ -25,7 +25,6 @@ public final class WorldScopeIO{
         Log.debug("[Reverie] Began writing world scopes.");
 
         // From this point on, all errors in this function specifically are treated as false assertions, not IO.
-        // I'd like to crash the game as soon as possible because subtle logic errors will cascade into worse errors.
         try(var out = new DataOutputAsStream(output)){
             io = true;
             out.writeByte(revision);
