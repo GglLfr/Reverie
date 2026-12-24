@@ -13,14 +13,11 @@ import reverie.gen.*;
 import reverie.graphics.g2d.*;
 import reverie.graphics.gl.*;
 
-import java.util.*;
-
 import static arc.Core.*;
 import static mindustry.Vars.*;
+import static reverie.util.Temporaries.*;
 
 public class WorldHolders{
-    private static final Comparator<WorldLink> linkSorter = Structs.comparingFloat(l -> l.z);
-
     public final EntityGroup<WorldHolder> group = new EntityGroup<>(WorldHolder.class, false, true);
     public @Nullable RFrameBuffer linkBuffer;
 
@@ -46,66 +43,68 @@ public class WorldHolders{
             linkBuffer.resize(graphics.getWidth(), graphics.getHeight());
 
             links.clear();
-            group.each(e -> e instanceof WorldLink && e.ref != null, e -> {
-                var link = (WorldLink)e;
-                var target = e.ref.get();
-                if(target.isDisposed()) return;
+            Mat prevProj = mat3x3Pool.obtain(), prevTrns = mat3x3Pool.obtain(),
+                transform = mat3x3Pool.obtain(), projection = mat3x3Pool.obtain();
 
-                var buffer = link.buffer();
+            try{
+                group.each(e -> e instanceof WorldLink && e.ref != null, e -> {
+                    var link = (WorldLink)e;
+                    var target = e.ref.get();
+                    if(target.isDisposed()) return;
 
-                // TODO: Pool these matrices.
-                Mat prevProj = new Mat(Draw.proj()), prevTrns = new Mat(Draw.trans());
-                float
-                    focal = camera.height / (2f * (float)Math.tan(Draw2d.fov * Mathf.degRad / 2f)),
-                    dst = focal - link.z,
-                    perspectiveScl = focal / dst,
+                    float
+                        focal = camera.height / (2f * (float)Math.tan(Draw2d.fov * Mathf.degRad / 2f)),
+                        dst = focal - link.z,
+                        perspectiveScl = focal / dst,
 
-                    cameraX = camera.position.x, cameraY = camera.position.y,
-                    viewWidth = camera.width, viewHeight = camera.height,
+                        cameraX = camera.position.x, cameraY = camera.position.y,
+                        viewWidth = camera.width, viewHeight = camera.height;
 
-                    projX = cameraX + (link.x - cameraX) * perspectiveScl,
-                    projY = cameraY + (link.y - cameraY) * perspectiveScl;
+                    if(dst <= 0f || Mathf.equal(perspectiveScl, 0f)) return;
+                    prevProj.set(Draw.proj());
+                    prevTrns.set(Draw.trans());
 
-                if(dst <= 0f || Mathf.equal(perspectiveScl, 0f)) return;
-                if(target.with(1, () -> {
-                    var transform = new Mat().translate(projX, projY).scale(perspectiveScl, perspectiveScl);
-                    var projection = new Mat(prevProj).mul(prevTrns).mul(transform);
-                    var previousCamera = camera;
-                    camera = new Camera(){
-                        @Override
-                        public void update(){
-                            super.update();
-                            mat.set(projection);
-                            inv.set(mat).inv();
+                    if(target.with(1, () -> {
+                        var buffer = link.buffer();
+                        float
+                            projX = cameraX + (link.x - cameraX) * perspectiveScl,
+                            projY = cameraY + (link.y - cameraY) * perspectiveScl;
+
+                        transform.idt().translate(projX, projY).scale(perspectiveScl, perspectiveScl);
+                        projection.set(prevProj).mul(prevTrns).mul(transform);
+
+                        camera.position.set(cameraX - link.x, cameraY - link.y);
+                        camera.width = viewWidth / perspectiveScl;
+                        camera.height = viewHeight / perspectiveScl;
+                        camera.update();
+
+                        buffer.resize(graphics.getWidth(), graphics.getHeight());
+                        buffer.begin(Color.clear); // TODO: Should `renderer.clearColor` be set to `Color.clear`?
+
+                        Draw.proj(camera.mat);
+                        Draw.trans(mat3x3Idt);
+                        Blending.disabled.apply();
+
+                        try{
+                            renderer.animateWater = renderer.animateShields = true; // TODO: Handle this in `VarsAdapter`.
+                            renderer.draw();
+                        }finally{
+                            buffer.end();
+                            Blending.normal.apply();
+
+                            Draw.proj(prevProj);
+                            Draw.trans(prevTrns);
                         }
-                    };
+                    })) links.add(link);
+                });
+            }finally{
+                mat3x3Pool.free(prevProj);
+                mat3x3Pool.free(prevTrns);
+                mat3x3Pool.free(transform);
+                mat3x3Pool.free(projection);
+            }
 
-                    camera.position.set((cameraX - projX) / perspectiveScl, (cameraY - projY) / perspectiveScl);
-                    camera.width = viewWidth / Math.abs(perspectiveScl);
-                    camera.height = viewHeight / Math.abs(perspectiveScl);
-                    camera.update();
-
-                    buffer.resize(graphics.getWidth(), graphics.getHeight());
-                    buffer.begin(Color.clear); // TODO: Should `renderer.clearColor` be set to `Color.clear`?
-
-                    Draw.trans(new Mat());
-                    Blending.disabled.apply();
-
-                    try{
-                        renderer.animateWater = renderer.animateShields = true; // TODO: Handle this in `VarsAdapter`.
-                        renderer.draw();
-                    }finally{
-                        buffer.end();
-                        Blending.normal.apply();
-
-                        camera = previousCamera;
-                        Draw.proj(prevProj);
-                        Draw.trans(prevTrns);
-                    }
-                })) links.add(link);
-            });
-
-            links.sort(linkSorter);
+            links.sort((a, b) -> Float.compare(a.z, b.z));
             linkBuffer.begin(Color.clear);
             for(var l : links){
                 if(l.z > 0f) continue; // TODO: Draw above worlds to a different buffer.

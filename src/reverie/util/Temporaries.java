@@ -1,6 +1,7 @@
 package reverie.util;
 
 import arc.graphics.*;
+import arc.math.*;
 import arc.struct.*;
 import arc.util.pooling.*;
 import reverie.util.collection.*;
@@ -34,6 +35,19 @@ public final class Temporaries{
         @Override
         protected Color newObject(){
             return new Color();
+        }
+    };
+
+    public static final Mat mat3x3Idt = new Mat();
+    public static final Pool<Mat> mat3x3Pool = new ShardedPool<>(){
+        @Override
+        protected Mat newObject(){
+            return new Mat();
+        }
+
+        @Override
+        protected void reset(Mat object){
+            object.idt();
         }
     };
 
